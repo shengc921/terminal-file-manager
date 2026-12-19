@@ -10,7 +10,7 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-CF_HDROP = 15
+CF_TEXT, CF_HDROP = 13, 15             # text is in Unicode (UTF-16)
 COPY, MOVE = 1, 2
 MOVEABLE = 0x0002                     # the kind of memory the clipboard wants
 ALL_FILES = 0xFFFFFFFF                # asks DragQueryFile for the number of files
@@ -58,16 +58,26 @@ class FileClipboard:
         self.is_cut = False
 
     def _open(self):
-        for _ in range(10):           # another program may be using it just now
+        for _ in range(25):           # another program may be using it just now
             if user32.OpenClipboard(self.window):
                 return True
             time.sleep(0.02)
         return False
 
+    @staticmethod
+    def has_files():
+        """This works even while another program is using the clipboard."""
+        return bool(user32.IsClipboardFormatAvailable(CF_HDROP))
+
     def look(self):
         """Read the clipboard again, but only if it has changed."""
         number = user32.GetClipboardSequenceNumber()
-        if number == self.seen or not self._open():
+        if number == self.seen:
+            return
+        if not self.has_files():
+            self.paths, self.is_cut, self.seen = [], False, number
+            return
+        if not self._open():
             return
         try:
             self.paths, self.is_cut = [], False
@@ -100,6 +110,17 @@ class FileClipboard:
         try:
             user32.EmptyClipboard()
             return self._set(CF_HDROP, files) and self._set(DROP_EFFECT, effect)
+        finally:
+            user32.CloseClipboard()
+
+    def put_text(self, text):
+        """Copy text. Tk could do it too, but it doesn't say when it failed."""
+        data = text.replace("\n", "\r\n").encode("utf-16-le", "surrogatepass") + b"\0\0"
+        if not self._open():
+            return False
+        try:
+            user32.EmptyClipboard()
+            return self._set(CF_TEXT, data)
         finally:
             user32.CloseClipboard()
 

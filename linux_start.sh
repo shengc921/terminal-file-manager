@@ -4,6 +4,7 @@
 #   - rm for files on Windows drives goes to the Recycle Bin
 #   - @ stands for the files selected in the file list
 #   - changes, revert, trash, restore and web, which project8 itself runs
+#   - a quick Tab for commands
 . /etc/profile
 for file in ~/.bash_profile ~/.bash_login ~/.profile; do
     if [ -f "$file" ]; then . "$file"; break; fi
@@ -132,3 +133,18 @@ if [ -n "$P8_DIR" ]; then
 else
     unset -f rm changes revert trash restore web
 fi
+
+# Tab on a command. bash would look through all Windows folders each time, which
+# can take many seconds, so the Linux commands come first and those of Windows
+# (notepad.exe) only if there is none.
+_p8_commands() {
+    local word=$2 linux
+    case $word in */*|\~*|\$*) return ;; esac      # a path: bash does that itself
+    linux=$(printf %s "$PATH" | tr : '\n' | grep -v '^/mnt/' | paste -sd:)
+    mapfile -t COMPREPLY < <(PATH=$linux; compgen -c -- "$word" | command -p grep -v '^_p8_')
+    if [ ${#COMPREPLY[@]} -eq 0 ] && [ ${#word} -ge 3 ]; then
+        mapfile -t COMPREPLY < <(compgen -c -- "$word")
+    fi
+}
+complete -o default -I -F _p8_commands
+complete -E -F _p8_commands

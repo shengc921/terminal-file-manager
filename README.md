@@ -136,7 +136,7 @@ Search results open as a tab at the bottom left. Right-click a result → **Reve
 
 ### 3. Select files and use them in a command
 
-Click selects one, Ctrl+click adds more, Ctrl+A selects all. To select a range, drag from the empty space beside a name; dragging the name itself takes that file to another program (part 4).
+Click selects one, Ctrl+click adds more, Ctrl+A selects all. To select a range, drag from the empty space beside a name; dragging the name itself takes that file somewhere else (part 4).
 
 Then write `@` in a command. It stands for the selected files:
 
@@ -161,12 +161,13 @@ When you press Enter in Linux, `@` changes into the real names, so you see what 
 
 **With other programs:** files you copy or cut here can be pasted in File Explorer, Discord, an email and so on, and files copied there can be pasted here. Windows has one clipboard, so copying anything else replaces them.
 
-**By dragging:**
+**By dragging** one file or folder by its icon or name:
 
-- **Out:** drag one file or folder by its icon or name to another program. For several, use copy and paste.
-- **In:** drop files from another program on the file list. They go into the folder you are in, and you see the `cp` in the terminal.
+- **Onto a folder:** moves it there. The folder turns green, and you see the `mv` in the terminal. It can be a folder in the list, in the sidebar, or a part of the address bar (to move something up).
+- **Out:** onto another program or a web tab. It gets a copy.
+- **In:** drop files from another program on the file list. They are copied into the folder you are in, and you see the `cp` in the terminal.
 
-Dragging always copies, so the original stays where it is. Press Esc while dragging to cancel.
+Press Esc while dragging to cancel. A move can be taken back with `revert`. For several files, use cut or copy and paste.
 
 Names with spaces or symbols need quotes: `rm 'my file.txt'`. Or type the first letters and press **Tab**.
 
@@ -211,7 +212,7 @@ Files that were added go to the Recycle Bin, removed ones come back, and moved o
 Good to know:
 
 - **What is inside a file is not kept.** A *changed* file is shown, but can't be taken back. Use Git for that.
-- If a later step used the same file, the tab tells you what to select too.
+- Steps can rely on each other. If you made `a.txt`, renamed it to `b.txt` and deleted it, `revert` on the first step takes back all three, newest first. They are in the list before you answer y; steps about other files stay as they are.
 - project8 looks at the folder you are in and the ones inside it. If there are more than 2000 files, it only looks at the top level, so work in a project folder, not on the desktop.
 - The steps are forgotten when you close project8.
 
@@ -309,7 +310,7 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste, for text and for files |
 | Ctrl+X, Ctrl+A | In the file list: cut, select all |
 | F2, Delete | Rename, delete |
-| Tab | Complete a file name |
+| Tab | Complete a command (`histo` → `history`), file or folder name. If several fit, it lists them: at once in a project8 tab, on the second Tab in Linux. |
 | ↑ ↓ | Go through past commands |
 | Shift+Page Up / Page Down | Scroll in a Linux, PowerShell or Command Prompt tab |
 | Ctrl+S | Save and close in project8's `vi` |
@@ -337,6 +338,7 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 - On Windows, stopping a command ends it by force, so `finally` in Python doesn't run.
 - If project8 runs as administrator, normal programs can't drop files on it. That is a rule of Windows.
 - Only real files can be dropped. For a picture on a web page or a file inside an open zip, save or unzip it first.
+- Once a dragged file has left the project8 window, you can't go back to a folder with it. Let go and drag again.
 - While you drag a file out, the window waits until you let go. Running commands go on.
 - `zip` in a project8 terminal can't make zips with a password or open AES-encrypted ones.
 - Files a script deletes can only be brought back on the C: drive, and not if they are read-only, only in the cloud, or inside `.git`, `node_modules` or `venv`.
@@ -369,6 +371,8 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | `web_tab.py` `web_page.py` | The web tab / talking to WebView2 |
 | `WebView2Loader.dll` | Microsoft's official starter for WebView2, from their NuGet package, with its license |
 | `file_clipboard.py` `file_drag.py` | Files on the Windows clipboard / dragged to and from other programs |
+| `move_drag.py` | Dragging a file onto a folder |
+| `completion.py` | What Tab fills in for commands |
 | `com.py` | Calling Windows' COM objects, for web pages and dragging |
 | `tests` | The automatic tests |
 | `theme.py` | Colours, fonts, icons, rounded widgets |

@@ -80,6 +80,7 @@ class AddressBar:
         for name, folder in zip(names[first:], folders[first:]):
             self.label(text="›", fg=theme.MUTED)
             part = self.label(text=name, cursor="hand2")
+            part.folder = folder      # files can be dropped on it (move_drag.py)
             part.bind("<Enter>", lambda e: e.widget.configure(bg=theme.HOVER))
             part.bind("<Leave>", lambda e: e.widget.configure(bg=theme.FIELD))
             part.bind("<Button-1>", lambda e, folder=folder: self.clicked(folder))

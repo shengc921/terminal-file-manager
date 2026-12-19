@@ -8,6 +8,7 @@ running it there, so each click shows you the command that does the same:
     Cut / Copy          remember the selection (nothing runs until Paste)
     Paste               mv <cut items> .     or     cp -r <copied items> .
     drop files here     cp -r <files> .      (dragged from another program)
+    drag onto a folder  mv "file" "folder"
     Rename (F2)         mv "old name" "new name"
     Open                open "file"
     Delete (Del)        rm -r "a" "b"        (answer y/N in the terminal; in a Linux
@@ -27,7 +28,6 @@ import ctypes
 import json
 import os
 import shutil
-import time
 import tkinter as tk
 import uuid
 from pathlib import Path
@@ -315,13 +315,11 @@ class ExplorerChrome:
         return isinstance(widget, (tk.Text, tk.Entry)) and widget["state"] == "normal"
 
     def copy_text(self, widget):
-        # Tk says nothing when another program is using the clipboard just then.
-        # Files that are still on it show that the text didn't arrive.
-        for _ in range(10):
-            widget.event_generate("<<Copy>>")
-            if not self.clipboard:
-                break
-            time.sleep(0.02)
+        text = (widget.get("sel.first", "sel.last") if isinstance(widget, tk.Text)
+                else widget.selection_get())
+        if not self.file_clipboard.put_text(text):
+            self.status_var.set("Another program is using the clipboard. Try again.")
+            return
         self.status_var.set("Copied text")
         self.update_toolbar()
 
@@ -464,26 +462,27 @@ class ExplorerChrome:
             self.status_var.set("The other program took the file back. Save it there first.")
         self.root.after(100, self.check_drops)
 
-    def bring_here(self, sources, cut):
-        """Run mv or cp -r. A name that is already taken here gets " - Copy"
-        added, like Explorer, so nothing is replaced."""
-        cwd = self.current_path
+    def bring_here(self, sources, cut, folder=None):
+        """Run mv or cp -r, to this folder or another one. A name that is
+        already taken there gets " - Copy" added, so nothing is replaced."""
+        folder = folder or self.current_path
+        there = "." if folder == self.current_path else self.quoted([folder])
         verb = "mv" if cut else "cp -r"
 
         plain = []                    # can keep their name: one command for all
         for src in sources:
-            if cut and src.parent == cwd:
+            if cut and src.parent == folder:
                 continue              # cut and pasted back where it was
-            if src.is_dir() and cwd.is_relative_to(src):
+            if src.is_dir() and folder.is_relative_to(src):
                 self.status_var.set(f"Can't put '{src.name}' inside itself")
                 continue
-            target = self.free_name(cwd, src.name)
+            target = self.free_name(folder, src.name)
             if target.name == src.name:
                 plain.append(src)
             else:
                 self.run_in_terminal(f"{verb} {self.quoted([src])} {self.quoted([target])}")
         if plain:
-            self.run_in_terminal(f"{verb} {self.quoted(plain)} .")
+            self.run_in_terminal(f"{verb} {self.quoted(plain)} {there}")
 
     # Used by the terminal when ls is given -t / -S / --format=... ------
 

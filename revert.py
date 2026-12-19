@@ -3,7 +3,8 @@
     changes      only shows what each command did
     revert 5     1. the terminal waits (Ctrl+C cancels)
                  2. the Revert tab lists what can be taken back; you select
-                    some of it and click the button
+                    some of it and click the button. Later steps that used the
+                    same files are in the list too, and go back with them
                  3. the same terminal asks y/N, and only y does it
 
 What happened is recorded in changes.py."""
@@ -19,6 +20,11 @@ from theme import px
 WAITING = "Waiting: select files in the Revert tab. Ctrl+C cancels.\n"
 
 
+def steps_text(numbers):
+    """[3] -> 'Step 3', [3, 6] -> 'Steps 3, 6'"""
+    return f"Step{'s' if len(numbers) > 1 else ''} {', '.join(map(str, numbers))}"
+
+
 class Revert:
     """One revert command, from the waiting to the answer. Made by start()."""
 
@@ -28,22 +34,31 @@ class Revert:
         self.line = line
         self.folder = folder          # where the terminal is
         self.offered = []             # what the tab lists: [(step, change)]
+        self.added = []               # numbers of the steps in it that were not typed
         self.chosen = []
 
     def choose(self, pairs):
         """The button. Returns why it can't be done, or "" when the terminal asks."""
-        pairs = [pair for pair in self.offered if pair in pairs]
+        wanted = {step.number for step, _ in pairs}
+        pairs = self.app.changes.with_later(pairs)
         for step, change in pairs:
+            if not change.possible():
+                return (f"Can't: step {step.number} removed {step.shown(change.path)} later,"
+                        " and it wasn't kept.")
+            if (step, change) not in self.offered:
+                return (f"Step {step.number} just used {step.shown(change.path)} too."
+                        " Press Ctrl+C and type the command again.")
             if any(self.folder.is_relative_to(place) for place in change.places()):
                 return f"The terminal is inside {step.shown(change.path)}. Cancel and go out of it first."
-        problem = self.app.changes.in_the_way(pairs, self.offered)
-        if problem:
-            return problem
         self.chosen = pairs
         lines = [f"  {step.number}  {step.shown(change.path)}: {change.will()}\n"
                  for step, change in pairs[:10]]
         if len(pairs) > 10:
             lines.append(f"  ... and {len(pairs) - 10} more\n")
+        extra = sorted({step.number for step, _ in pairs} - wanted)
+        if extra:
+            lines.append(f"({steps_text(extra)} used the same files later,"
+                         " so that goes back too)\n")
         self.terminal.ask_revert(
             "".join(lines) + f"Revert {self.app.count_text(len(pairs))}? [y/N] ")
         return ""
@@ -106,6 +121,8 @@ def start(app, terminal, words, folder):
     job.offered = changes.can_revert(numbers)
     if not job.offered:
         raise ValueError("nothing to take back there (type changes to see why)")
+    job.offered = changes.with_later(job.offered)
+    job.added = sorted({step.number for step, _ in job.offered} - set(numbers))
     app.reverting = job
     view = RevertView(app.result_body, app, job)
     app.select_result_tab(app.add_result_tab("Revert", view, view.tree))
@@ -248,6 +265,10 @@ class RevertView(StepsView):
         self.tree.bind("<Control-a>", self.select_all)
         self.tree.bind("<Control-A>", self.select_all)
         app.bind_drag(self.tree)
+        self.hint = self.HINT
+        if job.added:
+            self.hint = (f"{steps_text(job.added)} used the same files later,"
+                         f" so also listed. {self.HINT}")
         shell_icons.new_folder_shown()
         steps = {}
         for step, change in job.offered:
@@ -263,10 +284,14 @@ class RevertView(StepsView):
                 for child in self.tree.get_children(row) if row in rows or child in rows]
 
     def on_select(self, _event=None):
-        count = len(self.chosen())
+        if self.job.chosen:
+            return                    # the terminal is asking now
+        chosen = self.chosen()
+        count = len(chosen)
+        more = len(self.app.changes.with_later(chosen)) - count
         self.button.set_enabled(bool(count))
-        self.note.configure(fg=theme.MUTED, text=f"{self.app.count_text(count)} selected" if count
-                            else self.HINT)
+        self.note.configure(fg=theme.MUTED, text=f"{self.app.count_text(count)} selected" + (
+            f", and {more} later on the same files" if more else "") if count else self.hint)
         if count:
             self.app.drop_selection()
 
@@ -283,6 +308,9 @@ class RevertView(StepsView):
         if problem:
             self.note.configure(text=problem, fg="#FF99A4")
             return
+        # Show what goes back with it as selected too
+        self.tree.selection_set([row for row, pair in self.rows.items()
+                                 if pair in self.job.chosen])
         # The terminal asks now. What it asks about must not change meanwhile.
         self.button.set_enabled(False)
         self.all.set_enabled(False)

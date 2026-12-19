@@ -18,6 +18,7 @@ from com import ComError
 from file_clipboard import FileClipboard
 from file_drag import DropTarget, drag_out
 from gui_chrome import ExplorerChrome, standard_folder
+from move_drag import MoveDrag
 from theme import px
 from web_tab import SITES, WebTab
 
@@ -93,6 +94,7 @@ class FileExplorerApp(ExplorerChrome):
         self.drag_last_y = 0
         self.autoscroll_job = None
         self.drag_name = None        # (row, x, y) when the drag started on a file's name
+        self.moving = None           # the MoveDrag while that file follows the mouse
 
         # Clipboard: list of Paths, and whether they were copied or cut
         self.file_clipboard = FileClipboard(root.winfo_id())     # shared with Windows
@@ -156,7 +158,8 @@ class FileExplorerApp(ExplorerChrome):
     def make_list(self, parent):
         """A file list. The main list and every result tab are made here, so
         they look the same and select the same way: click, Ctrl/Shift+click,
-        drag, Ctrl+A. Dragging a name takes that file to another program. The keys work on the files selected in it."""
+        drag, Ctrl+A. Dragging a name takes that file to a folder
+        or another program. The keys work on the files selected in it."""
         tree = ttk.Treeview(parent, columns=("modified", "type", "size"),
                             style="Files.Treeview")
         for col, width, anchor in (("#0", 220, "w"), ("modified", 140, "w"),
@@ -518,7 +521,7 @@ class FileExplorerApp(ExplorerChrome):
             self.address.show(self.current_path)
 
     # ------------------------------------------------------------------
-    # Drag to select, or to take a file to another program
+    # Drag to select, or to take a file somewhere else
     # ------------------------------------------------------------------
 
     def bind_drag(self, tree, files=False):
@@ -527,6 +530,8 @@ class FileExplorerApp(ExplorerChrome):
         tree.bind("<ButtonPress-1>", lambda e: self.on_drag_start(e, files))
         tree.bind("<B1-Motion>", self.on_drag_motion)
         tree.bind("<ButtonRelease-1>", self.on_drag_end)
+        if files:
+            tree.bind("<Escape>", lambda e: self.stop_moving())
 
     @staticmethod
     def rows_shown(tree):
@@ -578,9 +583,15 @@ class FileExplorerApp(ExplorerChrome):
         self.drag_base = self.drag_tree.selection() if ctrl_held else ()
         self.drag_last_y = event.y
 
+    def stop_moving(self):
+        if self.moving is not None:
+            self.moving.cancel()
+            self.moving = None
+
     def take_out(self, tree, path):
-        """The file follows the mouse until the button is let go. The window
+        """To another program. The file follows the mouse until the button is let go. The window
         waits meanwhile; programs in the terminals go on."""
+        self.moving = None
         self.set_sel_source(tree)     # Windows keeps the click, so do its work here
         self.drop_target.closed_for_now = True
         try:
@@ -598,7 +609,10 @@ class FileExplorerApp(ExplorerChrome):
             name, x, y = self.drag_name
             if max(abs(event.x - x), abs(event.y - y)) > px(5):      # not just a shaky click
                 self.drag_name = None
-                self.take_out(event.widget, Path(name))
+                tree, path = event.widget, Path(name)
+                self.moving = MoveDrag(self, path, lambda: self.take_out(tree, path))
+            return "break"
+        if self.moving is not None:
             return "break"
         if self.drag_anchor is None:
             return
@@ -610,8 +624,13 @@ class FileExplorerApp(ExplorerChrome):
         if outside and self.autoscroll_job is None:
             self.autoscroll()
 
-    def on_drag_end(self, _event):
+    def on_drag_end(self, event):
         self.drag_anchor = self.drag_name = None
+        if self.moving is not None:
+            moving, self.moving = self.moving, None
+            folder = moving.drop(event.x_root, event.y_root)
+            if folder is not None:
+                self.bring_here([moving.path], cut=True, folder=folder)
         if self.autoscroll_job is not None:
             self.root.after_cancel(self.autoscroll_job)
             self.autoscroll_job = None

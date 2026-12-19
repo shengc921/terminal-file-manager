@@ -319,23 +319,22 @@ class Changes:
                 # 5-8, where 8 took back 5: nothing is left to do for either
                 and not (change.undoes is not None and id(change.undoes) in in_steps)]
 
-    def in_the_way(self, chosen, offered):
-        """Why these can't be taken back: a later step, still in effect, used
-        the same file. "" if nothing is in the way."""
-        taken = {id(change) for _, change in chosen}
-        listed = {id(change) for _, change in offered}
-        for step, change in chosen:
+    def with_later(self, pairs):
+        """These changes and every later one, still in effect, that used the
+        same files: after  touch a  and  mv a b , a can't go before b is a
+        again. And what used b after that, and so on. Newest first."""
+        taken = {id(change) for _, change in pairs}
+        found, todo = list(pairs), list(pairs)
+        while todo:
+            step, change = todo.pop()
             for later in self.steps[step.number:]:
                 for other in later.changes:
-                    if id(other) in taken or not self._same_file(change, other):
-                        continue
-                    name = step.shown(change.path)
-                    if id(other) in listed:
-                        return (f"Step {later.number} also used {name}."
-                                f" Select {later.shown(other.path)} there too.")
-                    return (f"Step {later.number} also used {name}. Press Ctrl+C, then type"
-                            f" revert {step.number}-{later.number}")
-        return ""
+                    if id(other) not in taken and self._same_file(change, other):
+                        taken.add(id(other))
+                        found.append((later, other))
+                        todo.append((later, other))
+        return [(step, change) for step in reversed(self.steps)
+                for change in reversed(step.changes) if id(change) in taken]
 
     @staticmethod
     def _same_file(change, later):

@@ -1,4 +1,4 @@
-"""Dragging files between project8 and another program.
+"""Dragging files onto folders, and between project8 and another program.
 
 These tests really move your mouse, so leave it alone for a moment."""
 
@@ -72,6 +72,15 @@ class DragTest(AppTest):
         self.wait_for(lambda: not mouse.is_alive(), "the mouse")
         self.wait(0.5)
 
+    def name_spot(self, name):
+        """A place on the name, on the screen."""
+        tree = self.app.tree
+        self.root.update()
+        _, top, _, height = tree.bbox(str(self.here / name), "#0")
+        y = top + height // 2
+        x = next(x for x in range(300) if "text" in tree.identify_element(x, y))
+        return tree.winfo_rootx() + x + 10, tree.winfo_rooty() + y
+
     def list_spot(self):
         """An empty place in the file list, on the screen."""
         tree = self.app.tree
@@ -119,15 +128,6 @@ class DragOut(DragTest):
             self.make(f"here/{name}")
         self.app.load_directory(self.here)
 
-    def name_spot(self, name):
-        """A place on the name, on the screen."""
-        tree = self.app.tree
-        self.root.update()
-        _, top, _, height = tree.bbox(str(self.here / name), "#0")
-        y = top + height // 2
-        x = next(x for x in range(300) if "text" in tree.identify_element(x, y))
-        return tree.winfo_rootx() + x + 10, tree.winfo_rooty() + y
-
     def picked(self):
         return sorted(path.name for path in self.app.selected_paths())
 
@@ -171,6 +171,73 @@ class DragOut(DragTest):
         (self.here / "c.txt").unlink()
         self.drag(spot, OTHER)
         self.assertIn("Can't drag", self.app.status_var.get())
+
+
+class DragInside(DragTest):
+    def setUp(self):
+        super().setUp()
+        self.make("here/a b.txt")
+        self.make("here/box/old.txt")
+        (self.here / "empty").mkdir()
+        self.app.load_directory(self.here)
+
+    def drop(self, start, end, escape=False):
+        self.drag(start, end, escape)
+        self.wait_for(self.terminal.is_free, "mv")
+
+    def test_file_and_folder_into_a_folder(self):
+        self.drop(self.name_spot("a b.txt"), self.name_spot("box"))
+        self.assertIn('mv "a b.txt" box', self.output())
+        self.drop(self.name_spot("box"), self.name_spot("empty"))
+        self.assertEqual(self.names(self.here), ["empty"])
+        self.assertEqual(self.names(self.here / "empty/box"), ["a b.txt", "old.txt"])
+
+    def test_a_name_that_is_taken(self):
+        self.make("here/box/a b.txt", "old")
+        self.drop(self.name_spot("a b.txt"), self.name_spot("box"))
+        self.assertEqual(self.names(self.here / "box"), ["a b - Copy.txt", "a b.txt", "old.txt"])
+        self.assertEqual((self.here / "box/a b.txt").read_text(), "old")
+
+    def test_nothing_happens(self):
+        """On a file, on itself, on empty space, and after Esc."""
+        before = len(self.app.changes.steps)
+        for start, end, escape in (("box", "a b.txt", False), ("a b.txt", None, False),
+                                   ("a b.txt", "box", True)):
+            self.drop(self.name_spot(start), self.name_spot(end) if end else self.list_spot(),
+                      escape)
+            self.assertIsNone(self.app.moving)
+        x, y = self.name_spot("box")
+        self.drop((x, y), (x + 60, y))
+        self.assertEqual(len(self.app.changes.steps), before)
+        self.assertEqual(self.names(self.here), ["a b.txt", "box", "empty"])
+
+    def test_up_with_the_address_bar(self):
+        self.root.update()
+        part = next(label for label in self.app.address.parts.winfo_children()
+                    if getattr(label, "folder", None) == self.folder)
+        self.drop(self.name_spot("a b.txt"),
+                  (part.winfo_rootx() + part.winfo_width() // 2, part.winfo_rooty() + 8))
+        self.assertIn("a b.txt", self.names())
+        self.assertNotIn("a b.txt", self.names(self.here))
+
+    def test_into_the_sidebar(self):
+        side = self.app.side
+        row = self.app.add_side_folder("", self.here / "empty", "test")
+        self.addCleanup(self.app.fill_sidebar)
+        side.see(row)
+        self.root.update()
+        left, top, _, height = side.bbox(row)
+        self.drop(self.name_spot("a b.txt"),
+                  (side.winfo_rootx() + left + 60, side.winfo_rooty() + top + height // 2))
+        self.assertEqual(self.names(self.here / "empty"), ["a b.txt"])
+
+    def test_revert_takes_it_back(self):
+        self.drop(self.name_spot("a b.txt"), self.name_spot("box"))
+        self.terminal.run_command(f"revert {self.app.changes.steps[-1].number}")
+        self.choose()
+        self.wait_for(lambda: self.terminal.pending_answer, "the question")
+        self.type_answer("y")
+        self.assertIn("a b.txt", self.names(self.here))
 
 
 if __name__ == "__main__":

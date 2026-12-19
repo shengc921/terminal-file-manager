@@ -32,6 +32,17 @@ class Linux(LinuxTest):
         self.assertIn("cat 'my notes.txt'", self.screen())
         self.assertIn("hello from the file", self.screen())
 
+    def test_tab_is_quick_and_knows_our_commands(self):
+        """bash itself would search all Windows folders, which can take a minute."""
+        self.make("my notes.txt", "hello")
+        for typed, line in (("chang\t", "changes"), ("md5su\t", "md5sum"),
+                            ("cat a | md5su\t", "cat a | md5sum"), ("cat my\t", "cat my\\ notes.txt"),
+                            ("notepad.e\t", "notepad.exe")):
+            self.linux.type(typed)
+            self.wait_for(lambda line=line: line in self.screen(), line, 5)
+            self.linux.type("\x15")                      # Ctrl+U: empty the line
+            self.wait_for(lambda line=line: line not in self.screen(), "an empty line", 5)
+
     def test_revert(self):
         self.bash("touch demo{1..5}")
         self.assertEqual(len(self.names()), 5)

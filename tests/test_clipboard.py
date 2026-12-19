@@ -6,6 +6,7 @@ or files; with something else on it, such as a picture, these tests are skipped.
 
 import ctypes
 import subprocess
+import sys
 import tkinter as tk
 import unittest
 
@@ -48,9 +49,7 @@ class Clipboard(AppTest):
         if files:
             self.clipboard.put(files, was_cut)
         elif text:
-            self.root.clipboard_clear()
-            self.root.clipboard_append(text)
-            self.root.update()
+            self.clipboard.put_text(text)
 
     @staticmethod
     def holds_something():
@@ -61,7 +60,7 @@ class Clipboard(AppTest):
         while kind := user32.EnumClipboardFormats(kind):
             kinds.add(kind)
         user32.CloseClipboard()
-        return bool(kinds - {16})                    # 16: the language of a text, no data
+        return bool(kinds - {1, 7, 13, 16})          # these are text, and it was empty
 
     def powershell(self, script):
         job = subprocess.Popen(["powershell", "-NoProfile", "-STA", "-Command", script],
@@ -79,6 +78,14 @@ class Clipboard(AppTest):
         self.run_command(f'cd "{self.folder / "to"}"')
         self.app.paste_via_terminal()
         self.wait_for(self.terminal.is_free, "cp or mv")
+
+    def text_to_copy(self, content):
+        """A text area in which this is selected."""
+        text = tk.Text(self.root)
+        self.addCleanup(text.destroy)
+        text.insert("1.0", content)
+        text.tag_add("sel", "1.0", "end-1c")
+        return text
 
     def test_copy_here_paste_in_windows(self):
         self.copy_here("copy")
@@ -116,13 +123,37 @@ class Clipboard(AppTest):
     def test_copying_text_many_times(self):
         """Other programs look at the clipboard too, and can be in the way."""
         self.copy_here("copy")
-        text = self.terminal.output_tab.text
-        text.insert("end", "some text")
-        text.tag_add("sel", "end-5c", "end-1c")
+        text = self.text_to_copy("some text")
+        copied = 0
         for _ in range(100):
             self.clipboard.put([self.folder / "from"], False)
             self.app.copy_text(text)
-            self.assertEqual(self.app.clipboard, [])
+            if self.app.status_var.get() == "Copied text":
+                copied += 1
+                self.assertEqual(self.app.clipboard, [])
+            self.app.status_var.set("")
+        # Now and then one keeps it for a second. Then we must not say "Copied".
+        self.assertGreater(copied, 90)
+
+    def test_says_so_when_the_clipboard_is_in_use(self):
+        self.copy_here("copy")
+        text = self.text_to_copy("some text")
+        other = subprocess.Popen(
+            [sys.executable, "-c", "import ctypes, time; ctypes.windll.user32.OpenClipboard(None);"
+             " print(1, flush=True); time.sleep(60)"], stdout=subprocess.PIPE)
+        self.addCleanup(other.stdout.close)
+        other.stdout.readline()
+        try:
+            self.app.copy_text(text)
+            self.assertIn("Another program", self.app.status_var.get())
+            self.app.put_on_clipboard("copy")
+            self.assertIn("Another program", self.app.status_var.get())
+        finally:
+            other.kill()
+            other.wait()
+        self.app.copy_text(self.text_to_copy("état\n文字 😀"))
+        self.assertEqual(self.app.status_var.get(), "Copied text")
+        self.assertEqual(self.root.clipboard_get(), "état\n文字 😀")
 
 
 if __name__ == "__main__":

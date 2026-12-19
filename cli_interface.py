@@ -64,7 +64,7 @@ Ctrl+C       stop the running command (nothing running: clears the line)
 Ctrl+Shift+C / Ctrl+Shift+V   copy / paste, for text and for files
 
 @  or $sel   the files selected in the GUI, e.g.  vi @   rm @   python x.py @
-Tab          complete a file or folder name (press again to list choices)
+Tab          complete a command, file or folder name (again: list the choices)
 """
 
 import codecs
@@ -84,6 +84,7 @@ import recycle_bin
 import theme
 import wsl_bridge
 from changes import Change
+from completion import ONLY_FOLDERS, PROGRAMS, words_for
 from recycle_bin import recycle
 from revert import RevertCommands
 from running import Running
@@ -246,6 +247,7 @@ class TerminalPane(UnixCommands, RevertCommands):
         self.text.bind("<Up>", lambda e: self.history_step(-1))
         self.text.bind("<Down>", lambda e: self.history_step(1))
         self.text.bind("<Tab>", self.on_tab)
+        PROGRAMS.load()
         self.text.bind("<<Cut>>", self.on_cut)
         self.text.bind("<<Paste>>", self.on_paste)
 
@@ -1304,7 +1306,7 @@ class TerminalPane(UnixCommands, RevertCommands):
         self.pending_highlight = sorted(tops)
 
     def on_tab(self, _event):
-        """Complete the file or folder name being typed."""
+        """Complete the command, file or folder name being typed."""
         if self.busy:
             return "break"
         if self.before_input("insert"):
@@ -1320,6 +1322,15 @@ class TerminalPane(UnixCommands, RevertCommands):
                 start = i + 1
         typed = before[start:].replace('"', "")
 
+        words = words_for(before[:start], typed, self.cwd) if '"' not in before[start:] else []
+        if words:
+            common = words[0] if len(words) == 1 else self.common_start(words)
+            if len(words) > 1 and len(common) == len(typed):
+                self.show_choices([(word, False) for word in words])
+                return "break"
+            self.complete(start, common + (" " if len(words) == 1 else ""))
+            return "break"
+
         cut = max(typed.rfind("\\"), typed.rfind("/")) + 1
         folder_part, prefix = typed[:cut], typed[cut:]
         base = self.cwd / folder_part     # absolute C:\... works too
@@ -1328,7 +1339,9 @@ class TerminalPane(UnixCommands, RevertCommands):
         except OSError:
             self.text.bell()
             return "break"
-        matches = [p for p in entries if p.name.lower().startswith(prefix.lower())]
+        only_folders = before[:start].strip().lower() in ONLY_FOLDERS
+        matches = [p for p in entries if p.name.lower().startswith(prefix.lower())
+                   and (p.is_dir() or not only_folders)]
         if not matches:
             self.text.bell()
             return "break"
@@ -1339,26 +1352,35 @@ class TerminalPane(UnixCommands, RevertCommands):
             if match.is_dir() and quote_if_needed(completed) == completed:
                 completed += "\\"            # ready to type the next part
         else:
-            common = os.path.commonprefix([p.name.lower() for p in matches])
-            if len(common) == len(prefix):
-                self.show_choices(matches)   # can't go further: list them
+            common = self.common_start([p.name for p in matches])
+            if len(common) == len(prefix):       # can't go further: list them
+                self.show_choices([(p.name, p.is_dir()) for p in matches])
                 return "break"
-            completed = folder_part + matches[0].name[:len(common)]
+            completed = folder_part + common
 
-        self.text.delete(f"input_start + {start} chars", "insert")
-        self.text.insert("insert", quote_if_needed(completed))
-        self.text.see("insert")
+        self.complete(start, quote_if_needed(completed))
         return "break"
 
+    @staticmethod
+    def common_start(names):
+        """What all these names begin with; capitals don't matter."""
+        return names[0][:len(os.path.commonprefix([name.lower() for name in names]))]
+
+    def complete(self, start, text):
+        """Put text in place of the word being typed, which begins at start."""
+        self.text.delete(f"input_start + {start} chars", "insert")
+        self.text.insert("insert", text)
+        self.text.see("insert")
+
     def show_choices(self, matches):
-        """Tab with several matches: list them in the Output tab."""
+        """Tab with several matches, (name, is it a folder): list them in the Output tab."""
         out = self.output_tab
         if self.blocks and self.blocks[-1][1].startswith("Tab: "):
             self.take_block()                # only keep the latest choices
         self.new_block(f"Tab: {len(matches)} matches\n")
-        for p in matches[:500]:
-            self.append(out.text, p.name + ("\\\n" if p.is_dir() else "\n"),
-                        "dir" if p.is_dir() else None, "tail")
+        for name, is_dir in matches[:500]:
+            self.append(out.text, name + ("\\\n" if is_dir else "\n"),
+                        "dir" if is_dir else None, "tail")
         self.show_block(len(self.blocks) - 1)
         self.select_tab(out)
 

@@ -2,6 +2,7 @@
 
 import unittest
 
+from completion import PROGRAMS
 from helper import AppTest
 
 
@@ -37,6 +38,35 @@ class Commands(AppTest):
         self.run_command("zip a.zip a.txt")
         self.run_command("unzip a.zip out")
         self.assertEqual((self.folder / "out/a.txt").read_text(), "hello")
+
+
+class Tab(AppTest):
+    def tab(self, typed):
+        """What the line is after typing this and pressing Tab."""
+        self.terminal.replace_input(typed)
+        self.terminal.on_tab(None)
+        line = self.terminal.text.get("input_start", "end-1c")
+        self.terminal.replace_input("")
+        return line
+
+    def test_commands(self):
+        PROGRAMS.load()
+        self.wait_for(lambda: not PROGRAMS.thread.is_alive(), "the list of programs", 60)
+        self.assertEqual(self.tab("histo"), "history ")             # ours
+        self.assertEqual(self.tab("ipconf"), "ipconfig ")           # of Windows
+        self.assertEqual(self.tab("cat a.txt | finds"), "cat a.txt | findstr ")
+        self.assertEqual(self.tab("git sta"), "git sta")            # stash or status
+        self.assertIn("stash\nstatus\n", self.output())
+        self.assertEqual(self.tab("web cy"), "web cyberchef ")
+
+    def test_files(self):
+        self.make("history of rome.txt")
+        (self.folder / "holiday").mkdir()
+        self.make("holiday.txt")
+        self.assertEqual(self.tab("cat hist"), 'cat "history of rome.txt"')
+        self.assertEqual(self.tab("cd h"), "cd holiday\\")          # only folders
+        self.assertEqual(self.tab("cat HOL"), "cat holiday")
+        self.assertEqual(self.tab("cat nothing"), "cat nothing")
 
 
 class RecycleBin(AppTest):
@@ -97,16 +127,42 @@ class Revert(AppTest):
         self.assertEqual([change.kind for change in self.last_step().changes], ["changed"])
         self.assertEqual(self.app.changes.can_revert([self.last_step().number]), [])
 
-    def test_warns_when_a_later_step_used_the_file(self):
+    def test_later_steps_on_the_same_file_go_back_too(self):
+        """One revert is enough, also when many steps rely on each other."""
         self.run_command("touch a.txt")
         first = self.last_step().number
+        self.run_command("touch other.txt")
         self.run_command("mv a.txt b.txt")
+        self.run_command("rm b.txt", "y")
+        self.terminal.run_command(f"revert {first}")
+        self.wait_for(self.revert_view, "the Revert tab")
+        view = self.revert_view()
+        view.tree.selection_set(str(first))          # only that step
+        self.wait(0.2)
+        self.assertIn("2 later on the same files", view.note.cget("text"))
+        view.go()
+        self.wait_for(lambda: self.terminal.pending_answer, "the question")
+        self.assertEqual(len(view.tree.selection()), 3, "what goes back must be shown")
+        self.assertFalse(view.button.enabled, "it can't be clicked twice")
+        self.assertIn(f"Steps {first + 2}, {first + 3} used the same files later", self.output())
+        self.type_answer("y")
+        self.assertEqual(self.names(), ["other.txt"], "only the steps that belong together")
+
+    def test_folders_that_rely_on_each_other(self):
+        self.run_command("mkdir one")
+        first = self.last_step().number
+        for line in ("touch one/a.txt", "mv one two", "touch two/b.txt", "mkdir two/deep",
+                     "mv two/b.txt two/deep", "mv two three"):
+            self.run_command(line)
         self.terminal.run_command(f"revert {first}")
         self.choose()
-        self.assertIn("also used a.txt", self.revert_view().note.cget("text"))
-        self.assertIsNone(self.terminal.pending_answer)
-        self.app.close_result_tab(self.app.result_tabs[-1])
-        self.wait_for(lambda: not self.terminal.busy, "the terminal to be free")
+        self.wait_for(lambda: self.terminal.pending_answer, "the question")
+        self.type_answer("y")
+        self.assertEqual(self.names(), [])
+        self.revert()                                # and all of it back again
+        self.assertEqual(self.names(), ["three"])
+        self.assertEqual(self.names(self.folder / "three/deep"), ["b.txt"])
+        self.assertEqual(self.names(self.folder / "three"), ["a.txt", "deep"])
 
 
 if __name__ == "__main__":
