@@ -136,7 +136,7 @@ Search results open as a tab at the bottom left. Right-click a result → **Reve
 
 ### 3. Select files and use them in a command
 
-Click selects one, Ctrl+click adds more, dragging selects a range, Ctrl+A selects all.
+Click selects one, Ctrl+click adds more, Ctrl+A selects all. To select a range, drag from the empty space beside a name; dragging the name itself takes that file to another program (part 4).
 
 Then write `@` in a command. It stands for the selected files:
 
@@ -160,6 +160,13 @@ When you press Enter in Linux, `@` changes into the real names, so you see what 
 | Move | The same with Ctrl+X | `mv a.txt backup` |
 
 **With other programs:** files you copy or cut here can be pasted in File Explorer, Discord, an email and so on, and files copied there can be pasted here. Windows has one clipboard, so copying anything else replaces them.
+
+**By dragging:**
+
+- **Out:** drag one file or folder by its icon or name to another program. For several, use copy and paste.
+- **In:** drop files from another program on the file list. They go into the folder you are in, and you see the `cp` in the terminal.
+
+Dragging always copies, so the original stays where it is. Press Esc while dragging to cancel.
 
 Names with spaces or symbols need quotes: `rm 'my file.txt'`. Or type the first letters and press **Tab**.
 
@@ -328,7 +335,9 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 - After you resize the window, programs like `top` may look wrong until they next refresh.
 - In a project8 terminal you can't type into a running program, `cp`, `mv` and `grep` can't be stopped halfway, and copying a very large folder freezes the window until it is done.
 - On Windows, stopping a command ends it by force, so `finally` in Python doesn't run.
-- You can't drag files to or from other programs. Copy and paste works.
+- If project8 runs as administrator, normal programs can't drop files on it. That is a rule of Windows.
+- Only real files can be dropped. For a picture on a web page or a file inside an open zip, save or unzip it first.
+- While you drag a file out, the window waits until you let go. Running commands go on.
 - `zip` in a project8 terminal can't make zips with a password or open AES-encrypted ones.
 - Files a script deletes can only be brought back on the C: drive, and not if they are read-only, only in the cloud, or inside `.git`, `node_modules` or `venv`.
 - A file that a script deletes keeps taking up space until you close project8, so that `revert` can bring it back.
@@ -359,7 +368,8 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | `wsl_bridge.py` | Decides whether a command runs in Windows or WSL |
 | `web_tab.py` `web_page.py` | The web tab / talking to WebView2 |
 | `WebView2Loader.dll` | Microsoft's official starter for WebView2, from their NuGet package, with its license |
-| `file_clipboard.py` | Files on the Windows clipboard |
+| `file_clipboard.py` `file_drag.py` | Files on the Windows clipboard / dragged to and from other programs |
+| `com.py` | Calling Windows' COM objects, for web pages and dragging |
 | `tests` | The automatic tests |
 | `theme.py` | Colours, fonts, icons, rounded widgets |
 | `install.ps1` `project8.ico` | Makes the shortcuts / the icon |
@@ -368,15 +378,15 @@ Pinning a folder to the sidebar creates `pins.json`.
 
 ### Tests
 
-After changing something, run this in the project folder. It takes about a minute.
+After changing something, run this in the project folder. It takes about two minutes.
 
 ```powershell
 python -m unittest discover tests
 ```
 
-`OK` at the end means everything works. A project8 window opens and works by itself; don't use the mouse, the keyboard or the clipboard meanwhile. Run one part with `-p`, for example `python -m unittest discover tests -p test_linux.py`.
+`OK` at the end means everything works. A project8 window opens and works by itself; it moves the mouse too, so don't use the mouse, the keyboard or the clipboard meanwhile. Run one part with `-p`, for example `python -m unittest discover tests -p test_linux.py`.
 
-The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard and web tabs.
+The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard, dragging and web tabs.
 
 ### Things you may want to change
 

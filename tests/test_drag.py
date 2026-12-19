@@ -13,7 +13,7 @@ from helper import AppTest
 
 user32 = ctypes.windll.user32
 OTHER_PROGRAM = Path(__file__).with_name("other_program.ps1")
-OTHER = (100, 100)                    # a place in its window
+OTHER = (60, 40)                      # a place in its window
 BUTTON_DOWN, BUTTON_UP, ESCAPE, KEY_UP = 2, 4, 0x1B, 2
 
 
@@ -39,6 +39,9 @@ class DragTest(AppTest):
     def setUp(self):
         super().setUp()
         self.root.deiconify()
+        self.root.state("normal")     # beside the other program, not over it
+        self.root.geometry("1100x700+0+150")
+        self.addCleanup(self.root.state, "zoomed")
         self.root.attributes("-topmost", True)
         self.addCleanup(self.root.attributes, "-topmost", False)
         self.log = self.folder / "log.txt"
@@ -107,6 +110,67 @@ class DragIn(DragTest):
         self.drag(OTHER, self.list_spot(), escape=True)
         self.assertIn("gave: None", self.read_log())
         self.assertEqual(self.names(self.here), [])
+
+
+class DragOut(DragTest):
+    def setUp(self):
+        super().setUp()
+        for name in ("a b.txt", "c.txt", "d.txt"):
+            self.make(f"here/{name}")
+        self.app.load_directory(self.here)
+
+    def name_spot(self, name):
+        """A place on the name, on the screen."""
+        tree = self.app.tree
+        self.root.update()
+        _, top, _, height = tree.bbox(str(self.here / name), "#0")
+        y = top + height // 2
+        x = next(x for x in range(300) if "text" in tree.identify_element(x, y))
+        return tree.winfo_rootx() + x + 10, tree.winfo_rooty() + y
+
+    def picked(self):
+        return sorted(path.name for path in self.app.selected_paths())
+
+    def test_one_file(self):
+        self.start_other()
+        self.drag(self.name_spot("a b.txt"), OTHER)
+        self.assertEqual(self.read_log().splitlines(), ["may: Copy", str(self.here / "a b.txt")])
+        self.assertEqual(self.names(self.here), ["a b.txt", "c.txt", "d.txt"])
+        self.assertIn("a b.txt", self.app.status_var.get())
+
+    def test_many_times_while_a_command_prints(self):
+        """Also with Esc, and with the window busy: nothing may hang or crash."""
+        self.start_other()
+        self.terminal.run_command(
+            "python -c \"import time; [print(i, time.sleep(.01)) for i in range(1200)]\"")
+        for turn in range(8):
+            self.log.write_text("", encoding="utf-8")
+            self.drag(self.name_spot("c.txt"), OTHER, escape=turn % 2 == 1)
+            self.assertEqual("c.txt" in self.read_log(), turn % 2 == 0)
+        self.wait_for(self.terminal.is_free, "the command", 30)
+        self.assertEqual(self.names(self.here), ["a b.txt", "c.txt", "d.txt"])
+
+    def test_dropped_on_our_own_list(self):
+        self.drag(self.name_spot("a b.txt"), self.list_spot())
+        self.wait(0.5)
+        self.assertEqual(self.names(self.here), ["a b.txt", "c.txt", "d.txt"])
+
+    def test_dragging_beside_the_name_selects(self):
+        (x, top), (_, bottom) = self.name_spot("a b.txt"), self.name_spot("d.txt")
+        self.drag((x + 200, top), (x + 200, bottom))
+        self.assertEqual(self.picked(), ["a b.txt", "c.txt", "d.txt"])
+
+    def test_clicks_work_after_a_drag(self):
+        self.start_other()
+        self.drag(self.name_spot("a b.txt"), OTHER)
+        self.drag(self.name_spot("c.txt"), self.name_spot("c.txt"))        # a click
+        self.assertEqual(self.picked(), ["c.txt"])
+
+    def test_the_file_is_gone(self):
+        spot = self.name_spot("c.txt")
+        (self.here / "c.txt").unlink()
+        self.drag(spot, OTHER)
+        self.assertIn("Can't drag", self.app.status_var.get())
 
 
 if __name__ == "__main__":

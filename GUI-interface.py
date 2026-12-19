@@ -16,7 +16,7 @@ import wsl_bridge
 from changes import Changes
 from com import ComError
 from file_clipboard import FileClipboard
-from file_drag import DropTarget
+from file_drag import DropTarget, drag_out
 from gui_chrome import ExplorerChrome, standard_folder
 from theme import px
 from web_tab import SITES, WebTab
@@ -92,6 +92,7 @@ class FileExplorerApp(ExplorerChrome):
         self.drag_base = ()          # selection kept when Ctrl is held
         self.drag_last_y = 0
         self.autoscroll_job = None
+        self.drag_name = None        # (row, x, y) when the drag started on a file's name
 
         # Clipboard: list of Paths, and whether they were copied or cut
         self.file_clipboard = FileClipboard(root.winfo_id())     # shared with Windows
@@ -155,7 +156,7 @@ class FileExplorerApp(ExplorerChrome):
     def make_list(self, parent):
         """A file list. The main list and every result tab are made here, so
         they look the same and select the same way: click, Ctrl/Shift+click,
-        drag, Ctrl+A. The keys work on the files selected in it."""
+        drag, Ctrl+A. Dragging a name takes that file to another program. The keys work on the files selected in it."""
         tree = ttk.Treeview(parent, columns=("modified", "type", "size"),
                             style="Files.Treeview")
         for col, width, anchor in (("#0", 220, "w"), ("modified", 140, "w"),
@@ -174,7 +175,7 @@ class FileExplorerApp(ExplorerChrome):
         bar.pack(side="right", fill="y")
         tree.pack(side="left", fill="both", expand=True)
 
-        self.bind_drag(tree)
+        self.bind_drag(tree, files=True)
         # $sel follows clicks and keys only: a reload re-selecting rows
         # doesn't count
         tree.bind("<ButtonRelease-1>", lambda e: self.set_sel_source(tree), add="+")
@@ -517,12 +518,13 @@ class FileExplorerApp(ExplorerChrome):
             self.address.show(self.current_path)
 
     # ------------------------------------------------------------------
-    # Drag to select
+    # Drag to select, or to take a file to another program
     # ------------------------------------------------------------------
 
-    def bind_drag(self, tree):
-        """Select rows by dragging. Also used by the Changes and Recycle Bin tabs."""
-        tree.bind("<ButtonPress-1>", self.on_drag_start)
+    def bind_drag(self, tree, files=False):
+        """Select rows by dragging. Also used by the Revert and Recycle Bin tabs.
+        files=True: dragging a file by its icon or name takes it out instead."""
+        tree.bind("<ButtonPress-1>", lambda e: self.on_drag_start(e, files))
         tree.bind("<B1-Motion>", self.on_drag_motion)
         tree.bind("<ButtonRelease-1>", self.on_drag_end)
 
@@ -536,12 +538,29 @@ class FileExplorerApp(ExplorerChrome):
                 rows += tree.get_children(row)
         return rows
 
-    def on_drag_start(self, event):
+    @staticmethod
+    def name_at(tree, x, y):
+        """The row whose icon or name is at this place, or None."""
+        row = tree.identify_row(y)
+        if not row or tree.identify_column(x) != "#0":
+            return None
+        _, top, _, height = tree.bbox(row, "#0")
+        part = tree.identify_element(x, top + height // 2)     # no gaps between the names
+        return row if "text" in part or "image" in part else None
+
+    def on_drag_start(self, event, files=False):
         self.drag_tree = event.widget
+        self.drag_name = None
         # Clicks on the column headings are for resizing/sorting, not selecting,
         # and the small arrow opens a row
         if (self.drag_tree.identify_region(event.x, event.y) in ("heading", "separator")
                 or "indicator" in self.drag_tree.identify_element(event.x, event.y)):
+            self.drag_anchor = None
+            return
+
+        name = self.name_at(self.drag_tree, event.x, event.y) if files else None
+        if name and not event.state & 0x0005:         # Shift and Ctrl are for selecting
+            self.drag_name = (name, event.x, event.y)
             self.drag_anchor = None
             return
 
@@ -559,7 +578,28 @@ class FileExplorerApp(ExplorerChrome):
         self.drag_base = self.drag_tree.selection() if ctrl_held else ()
         self.drag_last_y = event.y
 
+    def take_out(self, tree, path):
+        """The file follows the mouse until the button is let go. The window
+        waits meanwhile; programs in the terminals go on."""
+        self.set_sel_source(tree)     # Windows keeps the click, so do its work here
+        self.drop_target.closed_for_now = True
+        try:
+            copied = drag_out(self.root.winfo_id(), path)
+        except ComError:
+            self.status_var.set(f"Can't drag '{path.name}'. Is it still there?")
+            return
+        finally:
+            self.drop_target.closed_for_now = False
+        if copied:
+            self.status_var.set(f"Gave a copy of '{path.name}' to another program")
+
     def on_drag_motion(self, event):
+        if self.drag_name:
+            name, x, y = self.drag_name
+            if max(abs(event.x - x), abs(event.y - y)) > px(5):      # not just a shaky click
+                self.drag_name = None
+                self.take_out(event.widget, Path(name))
+            return "break"
         if self.drag_anchor is None:
             return
         self.drag_last_y = event.y
@@ -571,7 +611,7 @@ class FileExplorerApp(ExplorerChrome):
             self.autoscroll()
 
     def on_drag_end(self, _event):
-        self.drag_anchor = None
+        self.drag_anchor = self.drag_name = None
         if self.autoscroll_job is not None:
             self.root.after_cancel(self.autoscroll_job)
             self.autoscroll_job = None

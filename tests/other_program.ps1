@@ -5,7 +5,7 @@
 param([string]$Log, [string[]]$Give, [switch]$Text)
 Add-Type -AssemblyName System.Windows.Forms
 $form = New-Object Windows.Forms.Form -Property @{
-    Text = 'project8 test'; StartPosition = 'Manual'; Location = '0,0'; Size = '300,200'
+    Text = 'project8 test'; StartPosition = 'Manual'; Location = '0,0'; Size = '120,80'
     TopMost = $true; AllowDrop = $true; FormBorderStyle = 'None'; BackColor = 'SteelBlue' }
 $form.Add_MouseDown({
     $data = New-Object Windows.Forms.DataObject
