@@ -14,6 +14,7 @@ import shell_icons
 import theme
 import wsl_bridge
 from changes import Changes
+from file_clipboard import FileClipboard
 from gui_chrome import ExplorerChrome, standard_folder
 from theme import px
 from web_page import WebError
@@ -92,8 +93,8 @@ class FileExplorerApp(ExplorerChrome):
         self.autoscroll_job = None
 
         # Clipboard: list of Paths, and whether they were copied or cut
-        self.clipboard = []
-        self.clipboard_mode = None   # "copy" or "cut"
+        self.file_clipboard = FileClipboard(root.winfo_id())     # shared with Windows
+        self.cut_shown = False       # are cut files gray in the list?
 
         # $sel uses whichever list you selected in last (top or a result tab)
         self.sel_source = self.tree
@@ -213,11 +214,13 @@ class FileExplorerApp(ExplorerChrome):
 
         try:
             items = self.sort_items(list(self.current_path.iterdir()))
+            cut = set(self.clipboard) if self.clipboard_mode == "cut" else ()
+            self.cut_shown = bool(cut)
 
             shell_icons.new_folder_shown()
             for item in items:
                 tags = ()
-                if self.clipboard_mode == "cut" and item in self.clipboard:
+                if item in cut:
                     tags = ("cut",)
 
                 self.tree.insert(
@@ -618,8 +621,9 @@ class FileExplorerApp(ExplorerChrome):
         selected = self.selected_paths()      # top list or a result tab
         if not selected:
             return
-        self.clipboard = selected
-        self.clipboard_mode = mode
+        if not self.file_clipboard.put(selected, mode == "cut"):
+            self.status_var.set("Another program is using the clipboard. Try again.")
+            return
 
         # Refresh so cut items turn gray (and old cut marks disappear)
         keep = self.tree.selection()

@@ -26,6 +26,7 @@ import ctypes
 import json
 import os
 import shutil
+import time
 import tkinter as tk
 import uuid
 from pathlib import Path
@@ -83,8 +84,8 @@ class ExplorerChrome:
     terminals: object                     # all of them (TerminalTabs)
     address: AddressBar
     search: SearchBox
-    clipboard: list                       # paths remembered by Cut / Copy
-    clipboard_mode: object                # "cut", "copy" or None
+    file_clipboard: object                # the Windows clipboard (file_clipboard.py)
+    cut_shown: bool                       # are cut files gray in the list?
     sort_by: str
     sort_reverse: bool
     tool_buttons: dict
@@ -263,6 +264,9 @@ class ExplorerChrome:
         }
         for key, on in states.items():
             self.tool_buttons[key].set_enabled(on)
+        if self.cut_shown and self.clipboard_mode != "cut":
+            # Pasted in another program, or something else was copied
+            self.load_directory(self.current_path)
 
     # Copy and paste ---------------------------------------------------
     #   Ctrl+Shift+C / V   files in a list, or text in the terminal and tabs
@@ -278,6 +282,19 @@ class ExplorerChrome:
             widget.bind(pattern.format(key.upper()), handler)   # Caps Lock on / off
         for event in ("<<Selection>>", "<FocusIn>"):
             widget.bind(event, lambda e: self.update_toolbar(), add="+")
+
+    @property
+    def clipboard(self):
+        """Files that were copied or cut, here or in another program."""
+        self.file_clipboard.look()
+        return self.file_clipboard.paths
+
+    @property
+    def clipboard_mode(self):
+        """"cut", "copy", or None without files."""
+        if not self.clipboard:
+            return None
+        return "cut" if self.file_clipboard.is_cut else "copy"
 
     def focused(self):
         try:
@@ -296,12 +313,13 @@ class ExplorerChrome:
         return isinstance(widget, (tk.Text, tk.Entry)) and widget["state"] == "normal"
 
     def copy_text(self, widget):
-        widget.event_generate("<<Copy>>")
-        # Like Windows, remember one thing only: this replaces copied files
-        was_cut = self.clipboard_mode == "cut"
-        self.clipboard, self.clipboard_mode = [], None
-        if was_cut:
-            self.load_directory(self.current_path)      # no longer gray
+        # Tk says nothing when another program is using the clipboard just then.
+        # Files that are still on it show that the text didn't arrive.
+        for _ in range(10):
+            widget.event_generate("<<Copy>>")
+            if not self.clipboard:
+                break
+            time.sleep(0.02)
         self.status_var.set("Copied text")
         self.update_toolbar()
 
@@ -450,8 +468,7 @@ class ExplorerChrome:
             self.run_in_terminal(f"{verb} {self.quoted(plain)} .")
 
         if cut:                       # a cut can only be pasted once
-            self.clipboard = []
-            self.clipboard_mode = None
+            self.file_clipboard.clear()
         self.update_toolbar()
         return "break"
 
