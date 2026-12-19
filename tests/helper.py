@@ -6,6 +6,7 @@ Recycle Bin again at the end."""
 
 import atexit
 import importlib.util
+import os
 import shutil
 import sys
 import tempfile
@@ -14,7 +15,8 @@ import tkinter as tk
 import unittest
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parent.parent
+PROJECT = Path(os.environ.get("P8_TEST_FOLDER")               # the app folder of a built project8
+               or Path(__file__).resolve().parent.parent)
 sys.path.insert(0, str(PROJECT))
 
 # pylint: disable=wrong-import-position

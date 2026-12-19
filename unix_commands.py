@@ -51,6 +51,7 @@ CORE_COMMANDS = {"cd", "chdir", "web", "ls", "pwd", "cls", "clear", "rm", "cat",
                  "vim", "nano", "find", "close", "help", "exit", "trash", "restore",
                  "changes", "revert"}
 
+PYTHON = str(Path(sys.base_prefix, "python.exe"))    # sys.executable may be project8.exe
 MAX_TEXT_SIZE = 20 * 1024 * 1024       # head/tail/grep skip files bigger than this
 GREP_FILE_LIMIT = 2000                 # grep -r looks at this many files at most...
 GREP_SECONDS = 5                       # ...or for this long
@@ -198,7 +199,7 @@ class UnixCommands:
             folder = part.parent if part.parent.is_dir() else part.parent.parent
             before = self.app.changes.begin(self.step_line, folder)
         run = Running(f"{action} {name}", self.cwd,
-                      program=[sys.executable, "-I", "-u", *map(str, words)])
+                      program=[PYTHON, "-I", "-u", *map(str, words)])
         run.part = part
         self.start(run, before)
 

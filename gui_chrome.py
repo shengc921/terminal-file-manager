@@ -40,7 +40,7 @@ from address_bar import AddressBar, SearchBox
 from theme import px
 from web_tab import SITES
 
-PINS_FILE = Path(__file__).with_name("pins.json")   # folders you pinned
+PINS_FILE = Path(os.environ["LOCALAPPDATA"], "project8", "pins.json")    # folders you pinned
 BAD_NAME_CHARS = set('\\/:*?"<>|')                  # Windows forbids these
 SIDE_FOLDER_LIMIT = 300                              # subfolders shown per folder
 
@@ -704,6 +704,7 @@ class ExplorerChrome:
             return []
 
     def save_pins(self, pins):
+        PINS_FILE.parent.mkdir(parents=True, exist_ok=True)
         PINS_FILE.write_text(json.dumps([str(p) for p in pins], indent=2), encoding="utf-8")
 
     def pin_folder(self, path):

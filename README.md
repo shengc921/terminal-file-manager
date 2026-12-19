@@ -35,16 +35,10 @@ It looks like Windows File Explorer in dark mode, and every divider can be dragg
 | | Needed? | How to get it |
 |---|---|---|
 | **Windows 11** | Yes | Developed and tested only on Windows 11. It doesn't run on Linux or macOS. |
-| **Python 3.12 or newer** | Yes | [python.org](https://www.python.org/downloads/). Tick **Add python.exe to PATH** in the installer. Tested with 3.13. |
-| **Pillow** (draws the icons) | Yes | `pip install pillow` |
 | **WSL with a Linux** | For the Linux terminal | See below. Without it, project8 opens its own simpler terminal. |
 | **Edge WebView2** | For web tabs | Already part of Windows 11 |
 
-Check your Python version:
-
-```powershell
-python --version
-```
+`project8.exe` brings its own Python. Only to run or change the source code do you need Python yourself; see [For developers](#for-developers).
 
 **To install WSL**, open PowerShell as administrator, run this, and restart the computer. Then open Kali once from the Start menu to choose a user name and password.
 
@@ -63,22 +57,16 @@ sudo apt install file binutils xxd libimage-exiftool-perl binwalk zip unzip gdb 
 
 ## Install and open
 
-1. Copy this folder to where you want to keep it.
-2. Open PowerShell in this folder and run this once. It adds project8 to the Start menu and the desktop:
+1. Unzip `project8.zip` and put the folder `project8` where you want to keep it.
+2. Open `project8.exe`.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File install.ps1
-   ```
+Keep `project8.exe` together with the folders `app` and `python`; it doesn't work without them. Windows may warn about an unknown publisher, because the program isn't signed.
 
-3. Press the Windows key, type `project8`, and press Enter.
-
-If you move this folder or update Python, run step 2 again. To start it without installing:
+To add it to the Start menu and the desktop, open PowerShell in that folder and run this once. Run it again if you move the folder.
 
 ```powershell
-python GUI-interface.py
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
-
-It opens on your desktop folder. The first start takes several seconds, because WSL has to wake up. There is only one project8 window: opening it again brings that one to the front.
 
 ## First five minutes
 
@@ -374,11 +362,29 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | `move_drag.py` | Dragging a file onto a folder |
 | `completion.py` | What Tab fills in for commands |
 | `com.py` | Calling Windows' COM objects, for web pages and dragging |
+| `build` | Makes `project8.exe`: `launcher.c` is the program, `build.py` puts everything together |
 | `tests` | The automatic tests |
 | `theme.py` | Colours, fonts, icons, rounded widgets |
 | `install.ps1` `project8.ico` | Makes the shortcuts / the icon |
 
-Pinning a folder to the sidebar creates `pins.json`.
+Pinned sidebar folders are kept in `%LOCALAPPDATA%\project8\pins.json`.
+
+### Run the source code
+
+This needs [Python](https://www.python.org/downloads/) 3.12 or newer (tested with 3.13; tick **Add python.exe to PATH**) and Pillow, which draws the icons.
+
+```powershell
+pip install pillow
+python GUI-interface.py
+```
+
+### Make project8.exe
+
+```powershell
+python build/build.py
+```
+
+This takes about 15 seconds and makes `dist\project8\project8.exe` and `dist\project8.zip`, the one to give to others. It needs `gcc`, for example from [MSYS2](https://www.msys2.org). The exe is a small C program that runs the Python beside it. **After changing the code, build again**: the exe has its own copy in `app`. Close project8 first.
 
 ### Tests
 

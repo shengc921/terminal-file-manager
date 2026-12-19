@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 PROGRAM = Path(__file__).with_name("GUI-interface.py")
+IN_EXE = Path(sys.executable).name.lower() == "project8.exe"     # made by build/build.py
 REPLACE = "--replace"             # the new window waits until the old one has closed
 STARTED = 32                      # ShellExecute answers more than this when it worked
 SHOW = 1
@@ -26,7 +27,8 @@ def is_admin():
 def start_as_admin(folder):
     """Open a second project8 as administrator. Windows asks the user first;
     False if they said no."""
-    arguments = subprocess.list2cmdline([str(PROGRAM), REPLACE, str(folder)])
+    program = [] if IN_EXE else [str(PROGRAM)]
+    arguments = subprocess.list2cmdline([*program, REPLACE, str(folder)])
     return shell32.ShellExecuteW(None, "runas", sys.executable, arguments,
                                  str(PROGRAM.parent), SHOW) > STARTED
 

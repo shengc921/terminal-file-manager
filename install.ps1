@@ -1,8 +1,18 @@
 # Adds project8 to the Start menu and the desktop, with its own icon.
-# Run it again if this folder or Python is moved:
+# Run it again if this folder is moved:
 #     powershell -ExecutionPolicy Bypass -File install.ps1
 
-$python = (Get-Command pythonw.exe -ErrorAction Stop).Source
+# project8.exe, beside this file or made by build\build.py. Without it, Python runs it.
+$program = 'project8.exe', 'dist\project8\project8.exe' |
+    ForEach-Object { Join-Path $PSScriptRoot $_ } | Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+$arguments = ''
+$icon = $program
+if (-not $program) {
+    $program = (Get-Command pythonw.exe -ErrorAction Stop).Source
+    $arguments = '"' + (Join-Path $PSScriptRoot 'GUI-interface.py') + '"'
+    $icon = Join-Path $PSScriptRoot 'project8.ico'
+}
 $places = [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')
 
 # A shortcut also carries the name the program gives itself ("project8"), so
@@ -49,10 +59,10 @@ public static class AppName {
 foreach ($place in $places) {
     $file = Join-Path $place 'project8.lnk'
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($file)
-    $shortcut.TargetPath = $python
-    $shortcut.Arguments = '"' + (Join-Path $PSScriptRoot 'GUI-interface.py') + '"'
-    $shortcut.WorkingDirectory = $PSScriptRoot
-    $shortcut.IconLocation = Join-Path $PSScriptRoot 'project8.ico'
+    $shortcut.TargetPath = $program
+    $shortcut.Arguments = $arguments
+    $shortcut.WorkingDirectory = Split-Path $program
+    $shortcut.IconLocation = $icon
     $shortcut.Description = 'File manager and terminal in one window'
     $shortcut.Save()
     [AppName]::Set($file, 'project8')

@@ -35,16 +35,10 @@
 | | 必须吗 | 怎么装 |
 |---|---|---|
 | **Windows 11** | 必须 | 只在 Windows 11 上开发和测试，不能在 Linux 或 macOS 上运行。 |
-| **Python 3.12 或更新** | 必须 | [python.org](https://www.python.org/downloads/)。安装时勾选 **Add python.exe to PATH**。测试用的是 3.13。 |
-| **Pillow**（用来画图标） | 必须 | `pip install pillow` |
 | **WSL 和一个 Linux** | 要用 Linux 终端才需要 | 见下面。没有的话，project8 会用自己的简单终端。 |
 | **Edge WebView2** | 要看网页才需要 | Windows 11 自带 |
 
-查看 Python 版本：
-
-```powershell
-python --version
-```
+`project8.exe` 自带 Python。只有想直接运行或修改源代码，才要自己装 Python，见[给开发者](#给开发者)。
 
 **安装 WSL**：用管理员身份打开 PowerShell，运行下面这行，再重启电脑。然后从开始菜单打开一次 Kali，设定用户名和密码。
 
@@ -63,22 +57,16 @@ sudo apt install file binutils xxd libimage-exiftool-perl binwalk zip unzip gdb 
 
 ## 安装和打开
 
-1. 把这个文件夹放到你想长期保存的地方。
-2. 在这个文件夹里打开 PowerShell，运行一次。它会加进开始菜单和桌面：
+1. 解压 `project8.zip`，把 `project8` 文件夹放到你想长期保存的地方。
+2. 打开 `project8.exe`。
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File install.ps1
-   ```
+`project8.exe` 要和 `app`、`python` 两个文件夹放在一起，分开就打不开。程序没有签名，所以 Windows 可能会提醒"未知发布者"。
 
-3. 按 Windows 键，输入 `project8`，按回车。
-
-移动了这个文件夹或更新了 Python，要再做一次第 2 步。不安装也能直接运行：
+想加进开始菜单和桌面，就在那个文件夹里打开 PowerShell，运行一次。移动了文件夹要再运行一次。
 
 ```powershell
-python GUI-interface.py
+powershell -ExecutionPolicy Bypass -File install.ps1
 ```
-
-打开后会显示你的桌面。第一次要等几秒，因为 WSL 要启动。project8 只会有一个窗口：再次打开时，会跳到已经开着的那个。
 
 ## 前五分钟
 
@@ -374,11 +362,29 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `move_drag.py` | 把文件拖到文件夹上 |
 | `completion.py` | 按 Tab 时补全命令 |
 | `com.py` | 调用 Windows 的 COM 对象，网页和拖放都用它 |
+| `build` | 生成 `project8.exe`：`launcher.c` 是程序本身，`build.py` 把全部东西放在一起 |
 | `tests` | 自动测试 |
 | `theme.py` | 颜色、字体、图标、圆角控件 |
 | `install.ps1` `project8.ico` | 安装快捷方式 / 图标 |
 
-在侧边栏固定文件夹后，会多出一个 `pins.json`。
+侧边栏固定的文件夹记在 `%LOCALAPPDATA%\project8\pins.json`。
+
+### 直接运行源代码
+
+需要 [Python](https://www.python.org/downloads/) 3.12 或更新（测试用的是 3.13，安装时勾选 **Add python.exe to PATH**），还有画图标用的 Pillow。
+
+```powershell
+pip install pillow
+python GUI-interface.py
+```
+
+### 生成 project8.exe
+
+```powershell
+python build/build.py
+```
+
+大约 15 秒，会生成 `dist\project8\project8.exe` 和可以给别人的 `dist\project8.zip`。需要 `gcc`，例如 [MSYS2](https://www.msys2.org) 里的。exe 是一个很小的 C 程序，用旁边自带的 Python 来运行。**改了代码要重新生成**，因为 exe 用的是 `app` 里的那一份。生成前先关掉 project8。
 
 ### 测试
 
