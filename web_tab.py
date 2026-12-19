@@ -38,7 +38,7 @@ def to_url(text):
 class WebTab(tk.Frame):
     def __init__(self, parent, url, on_title, on_open, on_expand):
         """on_title(text) when the page's title changes, on_open(url) when a
-        link wants a new tab, on_expand() for the full height button. Raises WebError if Edge can't start."""
+        link wants a new tab, on_expand() for the full height button. Raises ComError if Edge can't start."""
         super().__init__(parent, bg=theme.LIST)
         self.on_title = on_title
         self.on_open = on_open

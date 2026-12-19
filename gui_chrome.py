@@ -7,6 +7,7 @@ running it there, so each click shows you the command that does the same:
     New > Text file     touch "New Text Document.txt"
     Cut / Copy          remember the selection (nothing runs until Paste)
     Paste               mv <cut items> .     or     cp -r <copied items> .
+    drop files here     cp -r <files> .      (dragged from another program)
     Rename (F2)         mv "old name" "new name"
     Open                open "file"
     Delete (Del)        rm -r "a" "b"        (answer y/N in the terminal; in a Linux
@@ -84,6 +85,7 @@ class ExplorerChrome:
     terminals: object                     # all of them (TerminalTabs)
     address: AddressBar
     search: SearchBox
+    drop_target: object                   # files dragged here (file_drag.py)
     file_clipboard: object                # the Windows clipboard (file_clipboard.py)
     cut_shown: bool                       # are cut files gray in the list?
     sort_by: str
@@ -440,16 +442,32 @@ class ExplorerChrome:
         self.run_in_terminal(f"ls {flag}{reverse}")
 
     def paste_via_terminal(self, _event=None):
-        """Paste = mv (after Cut) or cp -r (after Copy) into this folder.
-
-        A name that is already taken here gets " - Copy" added, like
-        Explorer, so nothing is replaced.
-        """
+        """Paste = mv (after Cut) or cp -r (after Copy) into this folder."""
         sources = [p for p in self.clipboard if p.exists()]
         if not sources:
             return "break"
-        cwd = self.current_path
         cut = self.clipboard_mode == "cut"
+        self.bring_here(sources, cut)
+        if cut:                       # a cut can only be pasted once
+            self.file_clipboard.clear()
+        self.update_toolbar()
+        return "break"
+
+    def check_drops(self):
+        """Files dragged here from another program are copied with cp -r."""
+        dropped = self.drop_target.check()
+        sources = [path for path in dropped if path.exists()]
+        if sources:
+            self.bring_here(sources, cut=False)
+        elif dropped:
+            # Some programs delete their temporary file right after the drag
+            self.status_var.set("The other program took the file back. Save it there first.")
+        self.root.after(100, self.check_drops)
+
+    def bring_here(self, sources, cut):
+        """Run mv or cp -r. A name that is already taken here gets " - Copy"
+        added, like Explorer, so nothing is replaced."""
+        cwd = self.current_path
         verb = "mv" if cut else "cp -r"
 
         plain = []                    # can keep their name: one command for all
@@ -457,7 +475,7 @@ class ExplorerChrome:
             if cut and src.parent == cwd:
                 continue              # cut and pasted back where it was
             if src.is_dir() and cwd.is_relative_to(src):
-                self.status_var.set(f"Can't paste '{src.name}' inside itself")
+                self.status_var.set(f"Can't put '{src.name}' inside itself")
                 continue
             target = self.free_name(cwd, src.name)
             if target.name == src.name:
@@ -466,11 +484,6 @@ class ExplorerChrome:
                 self.run_in_terminal(f"{verb} {self.quoted([src])} {self.quoted([target])}")
         if plain:
             self.run_in_terminal(f"{verb} {self.quoted(plain)} .")
-
-        if cut:                       # a cut can only be pasted once
-            self.file_clipboard.clear()
-        self.update_toolbar()
-        return "break"
 
     # Used by the terminal when ls is given -t / -S / --format=... ------
 

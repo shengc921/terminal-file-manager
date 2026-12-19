@@ -14,10 +14,11 @@ import shell_icons
 import theme
 import wsl_bridge
 from changes import Changes
+from com import ComError
 from file_clipboard import FileClipboard
+from file_drag import DropTarget
 from gui_chrome import ExplorerChrome, standard_folder
 from theme import px
-from web_page import WebError
 from web_tab import SITES, WebTab
 
 
@@ -109,6 +110,10 @@ class FileExplorerApp(ExplorerChrome):
 
         # Load initial folder
         self.load_directory(self.current_path)
+
+        # Files can be dropped on the list from other programs
+        self.drop_target = DropTarget(top_frame.winfo_id())
+        self.check_drops()
 
     def take_keyboard(self, _event):
         """After typing in a web page, a click elsewhere must bring the keys
@@ -378,7 +383,7 @@ class FileExplorerApp(ExplorerChrome):
         try:
             page = WebTab(self.result_body, url, on_title, self.open_web,
                           self.toggle_web_size)
-        except WebError as err:
+        except ComError as err:
             self.status_var.set(str(err))
             return str(err)
         tab = self.add_result_tab("Web page", page)

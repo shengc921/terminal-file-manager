@@ -39,6 +39,17 @@ class DropFiles(ctypes.Structure):
                 ("in_window", wintypes.BOOL), ("wide", wintypes.BOOL)]
 
 
+def read_names(drop):
+    """The paths in a CF_HDROP."""
+    paths = []
+    for i in range(shell32.DragQueryFileW(drop, ALL_FILES, None, 0)):
+        size = shell32.DragQueryFileW(drop, i, None, 0) + 1
+        name = ctypes.create_unicode_buffer(size)
+        shell32.DragQueryFileW(drop, i, name, size)
+        paths.append(Path(name.value))
+    return paths
+
+
 class FileClipboard:
     def __init__(self, window):
         self.window = window          # a window of ours: it becomes the owner
@@ -62,11 +73,7 @@ class FileClipboard:
             self.paths, self.is_cut = [], False
             drop = user32.GetClipboardData(CF_HDROP)
             if drop:
-                for i in range(shell32.DragQueryFileW(drop, ALL_FILES, None, 0)):
-                    size = shell32.DragQueryFileW(drop, i, None, 0) + 1
-                    name = ctypes.create_unicode_buffer(size)
-                    shell32.DragQueryFileW(drop, i, name, size)
-                    self.paths.append(Path(name.value))
+                self.paths = read_names(drop)
                 self.is_cut = self._effect() & (COPY | MOVE) == MOVE
         finally:
             user32.CloseClipboard()
