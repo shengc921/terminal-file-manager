@@ -159,6 +159,8 @@ python3 @
 | 复制 | Ctrl+Shift+C，进入目标文件夹，点一下文件列表，Ctrl+Shift+V | `cp a.txt backup`，文件夹用 `cp -r 文件夹 backup` |
 | 移动 | 同上，改用 Ctrl+X | `mv a.txt backup` |
 
+**和其他程序：** 在这里复制或剪切的文件，可以粘贴到 File Explorer、Discord、邮件等；在那边复制的文件，也可以粘贴到这里。Windows 只有一个剪贴板，所以复制别的东西会取代它们。
+
 名字里有空格或符号要加引号：`rm 'my file.txt'`。也可以输入开头几个字母，再按 **Tab**。
 
 工具栏的按钮其实是在运行命令。在 Linux 标签里，大多数会在后面的 project8 终端里运行，点过去就能看到。
@@ -326,11 +328,10 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 - 改变窗口大小后，`top` 这类程序的画面可能要等下一次刷新才正常。
 - 在 project8 终端里，不能给运行中的程序输入文字；`cp`、`mv`、`grep` 不能中途停止；复制很大的文件夹时窗口会卡住。
 - 在 Windows 上停止命令是强制结束，Python 的 `finally` 不会执行。
-- 在这里复制的文件只能在这里粘贴，不能粘贴到 File Explorer。
+- 不能把文件拖进或拖出其他程序，但可以复制粘贴。
 - project8 终端的 `zip` 不能制作带密码的 zip，也解不开 AES 加密的。
 - 脚本删掉的文件，只有在 C 盘才能找回；只读的、只在云端的、以及 `.git`、`node_modules`、`venv` 里面的找不回。
 - 脚本删掉的文件，在关掉 project8 之前仍会占用空间，这样 `revert` 才能找回来。
-- `web_page.py` 用了 Edge 的一个非公开入口，Edge 更新后网页标签可能会坏。
 
 ## 给开发者
 
@@ -357,10 +358,25 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `ports.py` | 检查命令有没有打开端口（是不是服务器） |
 | `wsl_bridge.py` | 判断命令该在 Windows 还是 WSL 运行 |
 | `web_tab.py` `web_page.py` | 网页标签的界面 / 调用 WebView2 |
+| `WebView2Loader.dll` | 微软官方的 WebView2 启动文件，来自他们的 NuGet 包，附有许可证 |
+| `file_clipboard.py` | Windows 剪贴板上的文件 |
+| `tests` | 自动测试 |
 | `theme.py` | 颜色、字体、图标、圆角控件 |
 | `install.ps1` `project8.ico` | 安装快捷方式 / 图标 |
 
 在侧边栏固定文件夹后，会多出一个 `pins.json`。
+
+### 测试
+
+改了代码之后，在项目文件夹里运行，大约一分钟：
+
+```powershell
+python -m unittest discover tests
+```
+
+最后显示 `OK` 就是全部正常。它会打开一个 project8 窗口自己操作，这时不要用鼠标、键盘和剪贴板。只跑一部分可以加 `-p`，例如 `python -m unittest discover tests -p test_linux.py`。
+
+测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes` 和 `revert`、剪贴板、网页标签。
 
 ### 想调整的话
 

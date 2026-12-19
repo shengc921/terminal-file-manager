@@ -1,0 +1,61 @@
+"""The Linux tab: real bash, and what project8 adds to it."""
+
+import unittest
+
+import recycle_bin
+from helper import LinuxTest
+
+
+class Linux(LinuxTest):
+    def test_file_list_follows_cd(self):
+        self.bash("mkdir sub && cd sub")
+        self.wait_for(lambda: self.app.current_path == self.folder / "sub", "the file list")
+
+    def test_rm_uses_the_recycle_bin(self):
+        self.make("a.txt")
+        self.bash("rm a.txt")
+        self.assertEqual(self.names(), [])
+        self.assertIn(self.folder / "a.txt", [item.was for item in recycle_bin.contents()])
+
+    def test_rm_keeps_the_errors_of_the_real_rm(self):
+        self.make("box/a.txt")
+        self.assertIn("Is a directory", self.bash("rm box"))
+        self.assertEqual(self.names(), ["box"])
+
+    def test_at_becomes_the_selected_file(self):
+        self.make("my notes.txt", "hello from the file")
+        self.select("my notes.txt")
+        self.linux.type("cat @")
+        self.wait(0.3)
+        self.linux.type("\x18@\r")                   # what project8 sends for Enter
+        self.wait_for_prompt()
+        self.assertIn("cat 'my notes.txt'", self.screen())
+        self.assertIn("hello from the file", self.screen())
+
+    def test_revert(self):
+        self.bash("touch demo{1..5}")
+        self.assertEqual(len(self.names()), 5)
+        self.type_line(f"revert {len(self.app.changes.steps)}")
+        self.choose("demo2", "demo3")
+        self.wait_for(lambda: "[y/N]" in self.screen(), "the question")
+        self.assertEqual(len(self.names()), 5, "it must not start before y")
+        self.bash("y")
+        self.assertEqual(self.names(), ["demo1", "demo4", "demo5"])
+
+    def test_ctrl_c_ends_a_waiting_revert(self):
+        self.bash("touch a.txt")
+        self.type_line(f"revert {len(self.app.changes.steps)}")
+        self.wait_for(self.revert_view, "the Revert tab")
+        self.linux.on_ctrl_c(None)
+        self.wait_for(lambda: self.revert_view() is None, "the tab to close")
+        self.assertEqual(self.names(), ["a.txt"])
+
+    def test_a_file_cannot_give_orders(self):
+        """cat prints whatever is in a file, also codes meant for project8."""
+        self.make("evil.txt", "\x1b]777;p8;1-1\x1b\\\x1b]9;9;\\\\other-computer\\share\x1b\\")
+        self.bash("cat evil.txt")
+        self.assertEqual(self.app.current_path, self.folder)
+
+
+if __name__ == "__main__":
+    unittest.main()
