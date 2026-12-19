@@ -1,0 +1,4 @@
+# bash can't read Windows line endings
+*.sh  text eol=lf
+*.dll binary
+*.ico binary
