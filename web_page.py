@@ -1,6 +1,10 @@
 """A web page inside a Tk frame, using WebView2 (the Edge engine that is part
 of Windows 11). Nothing has to be installed.
 
+WebView2Loader.dll is Microsoft's official way to start it. It comes from their
+NuGet package Microsoft.Web.WebView2 (version 1.0.4402.50) and finds the Edge
+engine by itself, also after Edge updates.
+
 WebView2 is a COM library: you don't call its functions by name, you call
 "function number 5 of this object". call() does that; the numbers come from
 Microsoft's WebView2.h. WebView2 answers later by calling a Callback.
@@ -13,13 +17,12 @@ check() looks at them at a safe moment.
 import ctypes
 import os
 import uuid
-import winreg
 from ctypes import wintypes
 from pathlib import Path
 
 DATA_FOLDER = Path(os.environ["LOCALAPPDATA"]) / "project8" / "web"    # cookies, cache
-RUNTIME_KEY = (r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\ClientState"
-               r"\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}")
+LOADER = Path(__file__).with_name("WebView2Loader.dll")
+NOT_INSTALLED = ctypes.c_long(0x80070002).value          # "file not found": no Edge engine
 
 # Function numbers
 ADD_REF = 1
@@ -119,18 +122,18 @@ class WebPage:
 
     def _start_edge(self):
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, RUNTIME_KEY) as key:
-                folder = winreg.QueryValueEx(key, "EBWebView")[0]
-            library = ctypes.WinDLL(str(Path(folder, "EBWebView", "x64",
-                                             "EmbeddedBrowserWebView.dll")))
+            start = ctypes.WinDLL(str(LOADER)).CreateCoreWebView2EnvironmentWithOptions
         except OSError as err:
-            raise WebError("Microsoft Edge WebView2 isn't installed") from err
+            raise WebError(f"Could not load {LOADER.name}: {err.strerror}") from err
         ctypes.windll.ole32.CoInitializeEx(None, 2)
         DATA_FOLDER.mkdir(parents=True, exist_ok=True)
-        start = library.CreateWebViewEnvironmentWithOptionsInternal
-        start.argtypes = (ctypes.c_bool, ctypes.c_int, ctypes.c_wchar_p, POINTER, POINTER)
+        # (folder of the engine: None = find it, our data, options, when it has started)
+        start.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, POINTER, POINTER)
         start.restype = ctypes.c_long
-        result = start(True, 0, str(DATA_FOLDER), None, self._keep(ON_EDGE_STARTED, self._edge_started))
+        result = start(None, str(DATA_FOLDER), None,
+                       self._keep(ON_EDGE_STARTED, self._edge_started))
+        if result == NOT_INSTALLED:
+            raise WebError("Microsoft Edge WebView2 isn't installed")
         if result < 0:
             raise WebError(f"WebView2 error {result & 0xFFFFFFFF:#x}")
 
