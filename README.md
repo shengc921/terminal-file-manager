@@ -98,7 +98,7 @@ Each tab has its own folder, and the file list follows the tab you are in. `exit
 | File list follows `cd` | ✓ | ✓ | ✓ |
 | `@` for the selected files | ✓ | ✓ | |
 | `changes`, `revert` | ✓ | ✓ | |
-| `trash`, `restore`, `web` | ✓ | ✓ | |
+| `trash`, `restore`, `web`, `app` | ✓ | ✓ | |
 | `rm` goes to the Recycle Bin | ✓ on Windows drives | ✓ | |
 | `{1..5}`, `&&`, vim, gdb, nc, ssh | ✓ | | some |
 | `find` and `ls *.pdf` open as tabs | | ✓ | |
@@ -225,7 +225,22 @@ Good to know:
 - **Running** in the toolbar is red while something runs there. Click it to stop programs one by one.
 - `linux <command>` runs one command in Linux, and Windows commands such as `ipconfig` work too.
 
-### 10. Websites inside the window
+### 10. Programs and websites inside the window
+
+**Programs: Chrome, VS Code, Notepad, Claude ...** Click **+** at the bottom left and choose an open window, or start a program. Or type it:
+
+| Type | What happens |
+|---|---|
+| `app chrome` | Puts an open Chrome window in a tab. If there is none, Chrome starts |
+| `app chrome` again | The next Chrome window gets its own tab |
+| `app vscode`, `app notepad`, `app claude` | Any program in the Start menu works, also part of its name |
+
+- One tab is one window. The window moves and resizes with the tab.
+- **To take it out**, drag it away by its title bar, maximise it, or close the tab with **×**. The program stays open; only its own × closes it.
+- You can drag a file from the file list into the program, for example into VS Code.
+- The double arrow makes the tab taller, over the file list. A program that can't get small enough does this by itself.
+
+**Websites**
 
 | Type | What opens |
 |---|---|
@@ -233,7 +248,7 @@ Good to know:
 | `web example.com` | That address |
 | `web what is rot13` | A Google search |
 
-The **+** at the bottom left opens Google. The double arrow next to the address makes the page taller. In a web page, copy with the normal Ctrl+C, and paste into the terminal with Ctrl+Shift+V.
+**+** > **Web page** opens Google. The double arrow next to the address makes the page taller. In a web page, copy with the normal Ctrl+C, and paste into the terminal with Ctrl+Shift+V.
 
 ### 11. Try out your own website
 
@@ -273,6 +288,7 @@ These are project8's own, and work in Linux and project8 tabs:
 | `trash`, `trash word` | Opens the Recycle Bin, or only names with that word |
 | `restore name`, `restore 2026-12-20` | Puts back a file, or a whole day |
 | `web address` | Opens a website |
+| `app name` | Puts the window of a program in a tab |
 
 In Linux, all other commands are the normal ones. A project8 terminal has its own versions of these:
 
@@ -325,6 +341,7 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 - In a project8 terminal you can't type into a running program, `cp`, `mv` and `grep` can't be stopped halfway, and copying a very large folder freezes the window until it is done.
 - On Windows, stopping a command ends it by force, so `finally` in Python doesn't run.
 - If project8 runs as administrator, normal programs can't drop files on it. That is a rule of Windows.
+- A program in a tab is still its own window, kept in the right place. So it follows a moment later when you move project8, and a program that runs as administrator can't be put in a tab.
 - Only real files can be dropped. For a picture on a web page or a file inside an open zip, save or unzip it first.
 - Once a dragged file has left the project8 window, you can't go back to a folder with it. Let go and drag again.
 - While you drag a file out, the window waits until you let go. Running commands go on.
@@ -358,6 +375,7 @@ The code is in the folder `source`. Run the commands below in that folder. To re
 | `running.py` | One running command: reads its output, stops it |
 | `ports.py` | Checks whether a command opened a port (is it a server?) |
 | `wsl_bridge.py` | Decides whether a command runs in Windows or WSL |
+| `app_tab.py` `app_windows.py` | A tab with the window of another program / finding and moving such windows |
 | `web_tab.py` `web_page.py` | The web tab / talking to WebView2 |
 | `WebView2Loader.dll` | Microsoft's official starter for WebView2, from their NuGet package, with its license |
 | `file_clipboard.py` `file_drag.py` | Files on the Windows clipboard / dragged to and from other programs |
@@ -398,7 +416,7 @@ python -m unittest discover tests
 
 `OK` at the end means everything works. A project8 window opens and works by itself; it moves the mouse too, so don't use the mouse, the keyboard or the clipboard meanwhile. Run one part with `-p`, for example `python -m unittest discover tests -p test_linux.py`.
 
-The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard, dragging and web tabs.
+The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard, dragging, web tabs and programs in tabs.
 
 ### Things you may want to change
 

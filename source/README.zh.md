@@ -98,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File files\install.ps1
 | 文件列表跟着 `cd` | ✓ | ✓ | ✓ |
 | 用 `@` 代表选中的文件 | ✓ | ✓ | |
 | `changes`、`revert` | ✓ | ✓ | |
-| `trash`、`restore`、`web` | ✓ | ✓ | |
+| `trash`、`restore`、`web`、`app` | ✓ | ✓ | |
 | `rm` 放进回收站 | ✓ 在 Windows 的盘 | ✓ | |
 | `{1..5}`、`&&`、vim、gdb、nc、ssh | ✓ | | 一部分 |
 | `find`、`ls *.pdf` 开成标签 | | ✓ | |
@@ -225,7 +225,22 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 - 有程序在那里运行时，工具栏的 **Running** 是红色的，点开可以逐个停止。
 - `linux <命令>` 在 Linux 里运行一条命令；`ipconfig` 这类 Windows 命令也能用。
 
-### 10. 在窗口里看网页
+### 10. 在窗口里放程序和网页
+
+**程序：Chrome、VS Code、记事本、Claude……** 点左下角的 **+**，选一个已经打开的窗口，或者启动一个程序。也可以输入命令：
+
+| 输入 | 结果 |
+|---|---|
+| `app chrome` | 把一个打开着的 Chrome 窗口放进标签。没有就启动 Chrome |
+| 再输入一次 `app chrome` | 下一个 Chrome 窗口有自己的标签 |
+| `app vscode`、`app notepad`、`app claude` | 开始菜单里的程序都可以，只写一部分名字也行 |
+
+- 一个标签就是一个窗口，窗口会跟着标签移动、改变大小。
+- **拿出来：** 按住它的标题栏拖走、把它最大化，或点标签的 **×**。程序不会关闭，要按它自己的 × 才会关。
+- 可以把文件列表里的文件拖进程序里，例如拖进 VS Code。
+- 双箭头可以把标签放大，盖住文件列表。程序缩不到那么小时，会自动放大。
+
+**网页**
 
 | 输入 | 会打开 |
 |---|---|
@@ -233,7 +248,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `web example.com` | 那个网址 |
 | `web what is rot13` | Google 搜索 |
 
-左下角的 **+** 会打开 Google。地址旁边的双箭头可以把网页放大。网页里用普通的 Ctrl+C 复制，粘贴到终端用 Ctrl+Shift+V。
+**+** > **Web page** 会打开 Google。地址旁边的双箭头可以把网页放大。网页里用普通的 Ctrl+C 复制，粘贴到终端用 Ctrl+Shift+V。
 
 ### 11. 试看自己做的网站
 
@@ -273,6 +288,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `trash`、`trash 词` | 打开回收站，或只显示名字里有那个词的 |
 | `restore 名字`、`restore 2026-12-20` | 还原一个文件，或一整天 |
 | `web 网址` | 打开网页 |
+| `app 名字` | 把程序的窗口放进标签 |
 
 在 Linux 里，其他命令都是原本的。project8 终端有自己的版本：
 
@@ -325,6 +341,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 - 在 project8 终端里，不能给运行中的程序输入文字；`cp`、`mv`、`grep` 不能中途停止；复制很大的文件夹时窗口会卡住。
 - 在 Windows 上停止命令是强制结束，Python 的 `finally` 不会执行。
 - project8 用管理员身份运行时，普通程序的文件拖不进来，这是 Windows 的规定。
+- 标签里的程序其实还是独立的窗口，只是一直放在正确的位置。所以移动 project8 时它会慢一点跟上；以管理员身份运行的程序不能放进标签。
 - 只能拖进真正的文件。网页上的图片、打开的 zip 里面的文件，要先保存或解压。
 - 文件一旦拖出 project8 的窗口，就不能再拖回来放进文件夹，要放手重新拖。
 - 拖出文件时，窗口会等你放手；正在跑的命令会继续。
@@ -358,6 +375,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `running.py` | 一个正在运行的外部命令：读取输出、停止 |
 | `ports.py` | 检查命令有没有打开端口（是不是服务器） |
 | `wsl_bridge.py` | 判断命令该在 Windows 还是 WSL 运行 |
+| `app_tab.py` `app_windows.py` | 放其他程序窗口的标签 / 查找和移动这些窗口 |
 | `web_tab.py` `web_page.py` | 网页标签的界面 / 调用 WebView2 |
 | `WebView2Loader.dll` | 微软官方的 WebView2 启动文件，来自他们的 NuGet 包，附有许可证 |
 | `file_clipboard.py` `file_drag.py` | Windows 剪贴板上的文件 / 和其他程序互相拖文件 |
@@ -398,7 +416,7 @@ python -m unittest discover tests
 
 最后显示 `OK` 就是全部正常。它会打开一个 project8 窗口自己操作，它也会移动鼠标，这时不要用鼠标、键盘和剪贴板。只跑一部分可以加 `-p`，例如 `python -m unittest discover tests -p test_linux.py`。
 
-测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes` 和 `revert`、剪贴板、拖放、网页标签。
+测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes` 和 `revert`、剪贴板、拖放、网页标签、标签里的程序。
 
 ### 想调整的话
 

@@ -49,7 +49,7 @@ UNIX_COMMANDS = {"mv", "cp", "mkdir", "rmdir", "touch", "head", "tail",
                  "grep", "wc", "which", "open", "history", "stat", "zip", "unzip"}
 CORE_COMMANDS = {"cd", "chdir", "web", "ls", "pwd", "cls", "clear", "rm", "cat", "vi",
                  "vim", "nano", "find", "close", "help", "exit", "trash", "restore",
-                 "changes", "revert"}
+                 "changes", "revert", "app"}
 
 PYTHON = str(Path(sys.base_prefix, "python.exe"))    # sys.executable may be project8.exe
 MAX_TEXT_SIZE = 20 * 1024 * 1024       # head/tail/grep skip files bigger than this

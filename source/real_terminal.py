@@ -31,7 +31,7 @@ from theme import px
 HISTORY_LINES = 10_000            # kept above the screen
 FRAME = 15                        # milliseconds between looking for new output
 WORK = 0.03                       # seconds of output handled at a time
-FOR_US = {"changes", "trash", "restore", "web"}     # linux_start.sh sends these on
+FOR_US = {"app", "changes", "trash", "restore", "web"}     # linux_start.sh sends these on
 # An @ on its own, not in quotes: the selected files. me@host is left alone.
 AT = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|(?P<at>(?<!\S)@(?![^\s;|&)]))""", re.DOTALL)
 OWN_FOLDERS = re.compile(r"[A-Za-z]:\\|\\\\wsl(\.localhost|\$)\\", re.IGNORECASE)

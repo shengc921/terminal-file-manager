@@ -9,6 +9,8 @@ Built-in commands (handled here, so they can talk to the GUI):
                  (results open in a tab in the file list)
     web <site>   open a website in a tab under the file list, e.g.
                  web cyberchef   web example.com   web what is rot13
+    app <name>   put the window of a program in a tab under the file list, e.g.
+                 app chrome   app vscode   app notepad   (again: another window)
     pwd          print the current folder
     cls / clear  clear the screen
     rm [-r] [-f] <files>
@@ -1190,6 +1192,11 @@ class TerminalPane(UnixCommands, RevertCommands):
             self.cmd_revert(rest)
         elif word == "web":
             self.cmd_web(rest)
+        elif word == "app":
+            if rest:
+                self.app.open_app(rest.strip('"'))
+            else:
+                self.write("usage: app <name of a program, e.g. chrome or notepad>\n", "error")
         elif word == "find":
             self.cmd_find(rest)
         elif word in ("cat", "vi", "vim", "nano"):

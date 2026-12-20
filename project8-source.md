@@ -1,6 +1,6 @@
 # project8: all source code
 
-A file manager and terminal for Windows that share one folder. 42 files, 10,185 lines.
+A file manager and terminal for Windows that share one folder. 45 files, 10,926 lines.
 
 This file is for reading. The separate files are in the folder `source`.
 
@@ -8,8 +8,8 @@ This file is for reading. The separate files are in the folder `source`.
 
 **Start here**
 
-- `GUI-interface.py` (752 lines): The program itself: the window, the file list, and what connects the parts
-- `cli_interface.py` (1793 lines): A cmd-style terminal that shares its current folder with the GUI
+- `GUI-interface.py` (762 lines): The program itself: the window, the file list, and what connects the parts
+- `cli_interface.py` (1800 lines): A cmd-style terminal that shares its current folder with the GUI
 - `unix_commands.py` (692 lines): Linux-style commands for the project8 terminal, like the ones in WSL
 
 **Real terminal**
@@ -22,7 +22,7 @@ This file is for reading. The separate files are in the folder `source`.
 - `wsl_bridge.py` (183 lines): Run Linux commands in WSL (your kali-linux) from the project8 terminal
 - `running.py` (161 lines): One command that is running outside the terminal (cmd.exe, or Linux via WSL)
 - `ports.py` (63 lines): Finds out whether a running command is a server
-- `completion.py` (100 lines): What Tab can fill in in a project8 terminal
+- `completion.py` (101 lines): What Tab can fill in in a project8 terminal
 
 **Undo and Recycle Bin**
 
@@ -37,14 +37,16 @@ This file is for reading. The separate files are in the folder `source`.
 - `move_drag.py` (179 lines): Drag a file or folder onto another folder inside project8
 - `com.py` (71 lines): Talking to Windows' COM objects, used for web pages and for dragging files
 
-**Web tabs**
+**Programs and web pages in tabs**
 
+- `app_tab.py` (260 lines): A tab that holds the window of another program
+- `app_windows.py` (299 lines): The windows of other programs
 - `web_tab.py` (97 lines): A web tab for the results area
 - `web_page.py` (188 lines): A web page inside a Tk frame, using WebView2 (the Edge engine that is part of Windows 11)
 
 **Window and look**
 
-- `gui_chrome.py` (731 lines): Explorer-style toolbar and sidebar for the project8 file list
+- `gui_chrome.py` (730 lines): Explorer-style toolbar and sidebar for the project8 file list
 - `address_bar.py` (128 lines): The address bar
 - `theme.py` (366 lines): The look of project8
 - `shell_icons.py` (123 lines): The icons and type names Windows itself uses
@@ -58,7 +60,7 @@ This file is for reading. The separate files are in the folder `source`.
 **Making project8.exe**
 
 - `build/launcher.c` (53 lines): The program project8.exe: loads Python and starts project8
-- `build/build.py` (139 lines): Makes project8.exe
+- `build/build.py` (144 lines): Makes project8.exe
 - `build/one_file.py` (80 lines): Puts all source code into one file to read or share
 - `build/project8.rc` (25 lines): Icon and version of project8.exe
 - `build/project8.manifest` (18 lines): Windows settings of project8.exe
@@ -73,6 +75,7 @@ This file is for reading. The separate files are in the folder `source`.
 - `tests/test_clipboard.py` (160 lines): Copy and paste files between project8 and Windows
 - `tests/test_drag.py` (244 lines): Dragging files onto folders, and between project8 and another program
 - `tests/test_web.py` (65 lines): Web tabs, with a small web server on this computer instead of the internet
+- `tests/test_apps.py` (160 lines): Windows of other programs in a tab
 - `tests/other_program.ps1` (24 lines): A second program for the clipboard and drag tests
 
 ## Start here
@@ -95,6 +98,8 @@ import revert
 import shell_icons
 import theme
 import wsl_bridge
+from app_tab import AppTabs
+from app_windows import START_MENU
 from changes import Changes
 from com import ComError
 from file_clipboard import FileClipboard
@@ -105,7 +110,7 @@ from theme import px
 from web_tab import SITES, WebTab
 
 
-class FileExplorerApp(ExplorerChrome):
+class FileExplorerApp(ExplorerChrome, AppTabs):
 
     def __init__(self, root):
         self.root = root
@@ -368,10 +373,9 @@ class FileExplorerApp(ExplorerChrome):
     # ------------------------------------------------------------------
 
     def build_results(self, frame):
-        # list of dicts: title, frame, button, tree (None for a web page)
+        # list of dicts: title, frame, button, tree (None for a web page or a program)
         self.result_tabs = []
         self.active_result = None
-        self.web_expanded = False    # web pages cover the file list too
 
         theme.line(frame).pack(fill="x")
         self.result_bar = tk.Frame(frame, bg=theme.LIST, padx=px(8), pady=px(5))
@@ -380,16 +384,21 @@ class FileExplorerApp(ExplorerChrome):
         tk.Label(self.result_bar, textvariable=self.status_var, bg=theme.LIST, fg=theme.MUTED,
                  font=theme.UI_SMALL, padx=px(6), pady=px(4)).pack(side="right")
 
-        plus = theme.IconButton(self.result_bar, "new", "New web tab",
-                                lambda: self.open_web(SITES["google"]), look="List")
+        START_MENU.load()
+        menu = tk.Menu(self.result_bar, tearoff=0)
+        menu.configure(postcommand=lambda: self.app_menu(menu))
+        plus = theme.IconButton(
+            self.result_bar, "new", "Put a program or a web page here",
+            lambda: menu.tk_popup(plus.winfo_rootx(), plus.winfo_rooty() + plus.winfo_height()),
+            look="List")
         plus.pack(side="left", padx=(0, px(4)))
 
         self.result_body = tk.Frame(frame, bg=theme.LIST)
         self.result_body.pack(fill="both", expand=True)
         self.result_placeholder = tk.Label(
             self.result_body,
-            text="Results of  ls *.pdf  or  find notes  open here as tabs\n"
-                 "So do websites:  web cyberchef  or the + button",
+            text="Put a program here with the + button:  Chrome, VS Code, Notepad ...\n"
+                 "or type  app notepad     (websites:  web cyberchef)",
             bg=theme.LIST, fg=theme.FAINT, font=theme.UI,
         )
         self.result_placeholder.pack(expand=True)
@@ -476,22 +485,26 @@ class FileExplorerApp(ExplorerChrome):
         self.select_result_tab(tab)
         return None
 
+    def open_start_page(self):
+        self.open_web(SITES["google"])
+
     def toggle_web_size(self):
-        self.web_expanded = not self.web_expanded
+        """Web pages and programs can cover the file list too, each tab by itself."""
+        self.active_result["tall"] = not self.active_result["tall"]
         self.fit_results()
 
     def fit_results(self):
-        """Hide the file list while an expanded web page is being shown."""
+        """Hide the file list while an expanded web page or program is being shown."""
         tab = self.active_result
         is_web = tab is not None and tab["tree"] is None
-        self.lists.paneconfigure(self.top_frame, hide=is_web and self.web_expanded)
+        self.lists.paneconfigure(self.top_frame, hide=is_web and tab["tall"])
         if is_web:
             tab["frame"].expand_button.set_icon(
-                *(("shrink", "Show the file list again") if self.web_expanded
+                *(("shrink", "Show the file list again") if tab["tall"]
                   else ("expand", "Full height")))
 
     def add_result_tab(self, title, frame, tree=None):
-        tab = {"title": title, "frame": frame, "tree": tree}
+        tab = {"title": title, "frame": frame, "tree": tree, "tall": False}
         tab["button"] = theme.TabButton(
             self.result_bar, title, on_click=lambda: self.select_result_tab(tab),
             on_close=lambda: self.close_result_tab(tab))
@@ -848,6 +861,8 @@ Built-in commands (handled here, so they can talk to the GUI):
                  (results open in a tab in the file list)
     web <site>   open a website in a tab under the file list, e.g.
                  web cyberchef   web example.com   web what is rot13
+    app <name>   put the window of a program in a tab under the file list, e.g.
+                 app chrome   app vscode   app notepad   (again: another window)
     pwd          print the current folder
     cls / clear  clear the screen
     rm [-r] [-f] <files>
@@ -2029,6 +2044,11 @@ class TerminalPane(UnixCommands, RevertCommands):
             self.cmd_revert(rest)
         elif word == "web":
             self.cmd_web(rest)
+        elif word == "app":
+            if rest:
+                self.app.open_app(rest.strip('"'))
+            else:
+                self.write("usage: app <name of a program, e.g. chrome or notepad>\n", "error")
         elif word == "find":
             self.cmd_find(rest)
         elif word in ("cat", "vi", "vim", "nano"):
@@ -2686,7 +2706,7 @@ UNIX_COMMANDS = {"mv", "cp", "mkdir", "rmdir", "touch", "head", "tail",
                  "grep", "wc", "which", "open", "history", "stat", "zip", "unzip"}
 CORE_COMMANDS = {"cd", "chdir", "web", "ls", "pwd", "cls", "clear", "rm", "cat", "vi",
                  "vim", "nano", "find", "close", "help", "exit", "trash", "restore",
-                 "changes", "revert"}
+                 "changes", "revert", "app"}
 
 PYTHON = str(Path(sys.base_prefix, "python.exe"))    # sys.executable may be project8.exe
 MAX_TEXT_SIZE = 20 * 1024 * 1024       # head/tail/grep skip files bigger than this
@@ -3367,7 +3387,7 @@ from theme import px
 HISTORY_LINES = 10_000            # kept above the screen
 FRAME = 15                        # milliseconds between looking for new output
 WORK = 0.03                       # seconds of output handled at a time
-FOR_US = {"changes", "trash", "restore", "web"}     # linux_start.sh sends these on
+FOR_US = {"app", "changes", "trash", "restore", "web"}     # linux_start.sh sends these on
 # An @ on its own, not in quotes: the selected files. me@host is left alone.
 AT = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|(?P<at>(?<!\S)@(?![^\s;|&)]))""", re.DOTALL)
 OWN_FOLDERS = re.compile(r"[A-Za-z]:\\|\\\\wsl(\.localhost|\$)\\", re.IGNORECASE)
@@ -4727,7 +4747,7 @@ class TerminalTabs:
 #   - a word to project8 before each command, so  revert  can take it back
 #   - rm for files on Windows drives goes to the Recycle Bin
 #   - @ stands for the files selected in the file list
-#   - changes, revert, trash, restore and web, which project8 itself runs
+#   - changes, revert, trash, restore, web and app, which project8 itself runs
 #   - a quick Tab for commands
 . /etc/profile
 for file in ~/.bash_profile ~/.bash_login ~/.profile; do
@@ -4769,7 +4789,7 @@ _p8_before() {
     case $line in
         *[\>\|\&\;\`\$]*) ;;
         ls|ls\ *|ll|cd|cd\ *|pwd|clear|history|exit|cat\ *|less\ *|head\ *|tail\ *|grep\ *|\
-        changes|revert*|trash*|restore*|web\ *) return ;;
+        changes|revert*|trash*|restore*|web\ *|app\ *) return ;;
     esac
     _p8_ask 5 before "$PWD" "$line"
 }
@@ -4841,7 +4861,7 @@ revert() {
     read -r -p "$P8_ANSWER " answer
     _p8_ask 600 answer "$answer" && printf '%s\n' "$P8_ANSWER"
 }
-for name in trash restore web; do
+for name in trash restore web app; do
     # Unless Linux has one by that name. Programs of Windows (/mnt/...) don't
     # count: Git brings a restore of its own.
     case $(type -t "$name"):$(type -P "$name") in
@@ -4855,7 +4875,7 @@ if [ -n "$P8_DIR" ]; then
     PS0='$(_p8_before)'"$PS0"
     bind -x '"\C-x@": _p8_at'
 else
-    unset -f rm changes revert trash restore web
+    unset -f rm changes revert trash restore web app
 fi
 
 # Tab on a command. bash would look through all Windows folders each time, which
@@ -5319,6 +5339,7 @@ from web_tab import SITES
 OURS = CORE_COMMANDS | UNIX_COMMANDS | {"linux"}
 BEFORE_A_COMMAND = {"linux", "sudo", "which"}        # a command comes after these too
 NEXT_WORD = {
+    "app": ["chrome", "claude", "notepad", "vscode"],
     "web": sorted(SITES),
     "git": ["add", "branch", "checkout", "clone", "commit", "diff", "fetch", "init", "log",
             "merge", "pull", "push", "rebase", "remote", "reset", "restore", "revert",
@@ -7085,7 +7106,576 @@ class ComObject:
         self.pointer = POINTER(ctypes.addressof(self.object))
 `````
 
-## Web tabs
+## Programs and web pages in tabs
+
+### app_tab.py
+
+`````python
+"""A tab that holds the window of another program: Chrome, VS Code, Notepad ...
+
+One tab is one window, and a program can have several. The window follows the
+tab: it moves and resizes with it and goes behind project8 when another tab is
+shown. Drag it away by its title bar, or close the tab, and it is on its own
+again. project8 never closes it."""
+
+import time
+import tkinter as tk
+
+import app_windows
+import theme
+from app_windows import START_MENU, AppWindow
+from theme import px
+
+SHORT_NAMES = {"vscode": "visual studio code", "code": "visual studio code",
+               "google": "google chrome", "chrome": "google chrome",
+               "edge": "microsoft edge", "explorer": "file explorer"}
+OFFERED = ["Google Chrome", "Visual Studio Code", "Notepad", "Claude"]   # in the + menu
+CHECK = 60                      # milliseconds between looks at the window
+DRAGGED = 30                    # pixels; a window further away was dragged out
+SWAP_SECONDS = 1                # for a program to replace its window by another
+START_SECONDS = 30              # for a program to show its window
+
+
+class AppTab(tk.Frame):
+    def __init__(self, parent, window, on_title, on_select, on_gone, on_expand, on_tight):
+        """on_title(text) when the title changes, on_select() when the window is
+        used while another tab is shown, on_gone(text) when it has left the tab,
+        on_tight() when the program doesn't get small enough for the tab.
+        Raises PermissionError if Windows doesn't let us move the window."""
+        window.take()
+        super().__init__(parent, bg=theme.LIST)
+        self.window = window
+        self.on_title, self.on_select, self.on_gone = on_title, on_select, on_gone
+        self.on_tight = on_tight
+        self.main = int(self.winfo_toplevel().wm_frame(), 16)
+        self.name = window.program
+        self.target = None           # where the window has to be
+        self.arrived = None          # its place once it got there
+        self.since = 0               # when target changed
+        self.parked = False          # minimised together with project8
+        self.active = None           # the window being used at the last look
+        self.known = self.recent = app_windows.open_windows()      # for swap()
+        self.looked = self.closed = time.monotonic()
+
+        bar = tk.Frame(self, bg=theme.BAR, padx=px(6), pady=px(1))
+        bar.pack(fill="x")
+        tk.Label(bar, text=f"{self.name}  -  drag it away by its title bar to take it out",
+                 bg=theme.BAR, fg=theme.MUTED, font=theme.UI_SMALL).pack(side="left")
+        self.expand_button = theme.IconButton(bar, "expand", "Full height", on_expand)
+        self.expand_button.pack(side="right")
+        self.area = tk.Frame(self, bg=theme.LIST)
+        self.area.pack(fill="both", expand=True)
+        back = tk.Label(self.area, text=f"Click here to bring {self.name} back", bg=theme.LIST,
+                        fg=theme.FAINT, font=theme.UI, cursor="hand2")
+        back.place(relx=0.5, rely=0.5, anchor="center")
+        back.bind("<Button-1>", lambda e: self.follow(again=True))
+
+        self.area.bind("<Configure>", lambda e: self.follow())
+        self.area.bind("<Map>", lambda e: self.follow(again=True))
+        self.area.bind("<Destroy>", lambda e: self.let_go())
+        self.job = self.after(CHECK, self.check)
+
+    def follow(self, again=False):
+        """Put the window over the tab, if it isn't there (again: in any case)."""
+        if self.window is None or self.parked or not self.area.winfo_viewable():
+            return
+        target = (self.area.winfo_rootx(), self.area.winfo_rooty(),
+                  self.area.winfo_width(), self.area.winfo_height())
+        if min(target[2:]) > 10 and (again or target != self.target):
+            self.target, self.arrived, self.since = target, None, time.monotonic()
+            self.window.move(*target)
+
+    def check(self):
+        self.job = self.after(CHECK, self.check)
+        window = self.window
+        now = time.monotonic()
+        if not window.exists():
+            if not self.swap() and now - self.closed > SWAP_SECONDS:
+                self.window = None                   # you closed the program
+                self.on_gone(f"{self.name} was closed")
+            return
+        self.closed = now
+        if now - self.looked > 2:
+            self.looked, self.known, self.recent = now, self.recent, app_windows.open_windows()
+        self.on_title(window.title or self.name)
+        if self.minimised_together():
+            return
+        shown = bool(self.area.winfo_viewable())
+        self.keep_order(shown)
+        if shown:
+            self.follow()
+            if not window.is_minimised() and not app_windows.mouse_is_down():
+                self.check_place()
+
+    def swap(self):
+        """Chrome first asks who you are, and then opens another window. The tab
+        goes on with that one: the same program, opened in the last seconds."""
+        new = next((window for window in app_windows.open_windows()
+                    if window not in self.known and window.program == self.name), None)
+        if new is not None:
+            new.take()
+            self.window, self.known = new, app_windows.open_windows()
+            self.follow(again=True)
+        return new is not None
+
+    def minimised_together(self):
+        """Minimise and show it with project8. Returns whether project8 is minimised."""
+        minimised = self.winfo_toplevel().state() == "iconic"
+        if minimised and not self.parked and not self.window.is_minimised():
+            self.parked = True
+            self.window.minimise()
+        elif self.parked and not minimised:
+            self.parked = False
+            self.window.restore()
+            self.target = None
+        return minimised
+
+    def keep_order(self, shown):
+        """Right above project8 while its tab is shown, otherwise behind it."""
+        active, before = app_windows.active_window(), self.active
+        self.active = active
+        if active == self.window.handle and active != before:
+            if shown:
+                AppWindow(self.main).put_below(active)
+            elif before is not None:
+                self.on_select()                     # chosen with Alt+Tab or the taskbar
+        elif active == self.main and self.window.is_above(self.main) != shown:
+            if shown:
+                self.window.put_above(self.main)
+            else:
+                self.window.put_below(self.main)
+
+    def check_place(self):
+        """Was it dragged away, or only resized?"""
+        place, waited = self.window.place(), time.monotonic() - self.since
+        away = max(abs(place[0] - self.target[0]), abs(place[1] - self.target[1]))
+        maximised = self.window.is_maximised()
+        if away <= 2 and not maximised:
+            # A program can refuse to get as small as the tab. So its size is only
+            # compared with the one it had when it got here.
+            if self.arrived and place != self.arrived:
+                self.follow(again=True)
+            elif not self.arrived and waited > 0.3:
+                self.arrived = place
+                if place[2] > self.target[2] + 2 or place[3] > self.target[3] + 2:
+                    self.on_tight()
+        elif self.arrived and (away > DRAGGED or maximised):
+            self.window.before = None                # it stays where you put it
+            self.on_gone(f"{self.name} is on its own again")
+        elif self.arrived or waited > 1:
+            self.follow(again=True)
+
+    def let_go(self):
+        """The tab is being closed: the window goes back to where it was."""
+        self.after_cancel(self.job)
+        window, self.window = self.window, None
+        if window is not None and window.before is not None and window.exists():
+            window.put_back()
+            window.put_above(self.main)
+
+
+class AppTabs:
+    """The part of the main window that opens these tabs (for FileExplorerApp)."""
+
+    def app_menu(self, menu):
+        """Fill the + menu: a web page, the open windows, and programs to start."""
+        menu.delete(0, "end")
+        menu.add_command(label="Web page", command=self.open_start_page)
+        menu.add_separator()
+        for window in self.free_windows()[:12]:
+            name, title = window.program, window.title
+            label = title if name.lower() in title.lower() else f"{title}  -  {name}"
+            menu.add_command(label=label if len(label) <= 60 else label[:59] + "…",
+                             command=lambda window=window: self.hold_window(window))
+        menu.add_separator()
+        for name in OFFERED:
+            if name in START_MENU.programs:
+                menu.add_command(label=f"Start {name}",
+                                 command=lambda name=name: self.start_app(name))
+
+    def free_windows(self):
+        """Open windows that aren't in a tab yet."""
+        held = [tab["frame"].window for tab in self.result_tabs
+                if isinstance(tab["frame"], AppTab)]
+        return [window for window in app_windows.open_windows() if window not in held]
+
+    def open_app(self, words):
+        """app chrome: an open window of it that has no tab yet, or a new one."""
+        words = SHORT_NAMES.get(words.lower(), words)
+        for window in self.free_windows():
+            if words.lower() in f"{window.program}\n{window.title}".lower():
+                self.hold_window(window)
+                return
+        self.status_var.set(f"Looking for {words} ...")
+        self.find_and_start(words)
+
+    def find_and_start(self, words):
+        if not START_MENU.is_ready():
+            self.root.after(100, self.find_and_start, words)
+            return
+        name = START_MENU.find(words)
+        if name is None:
+            self.status_var.set(f"No open window and no program in the Start menu: {words}")
+        else:
+            self.start_app(name)
+
+    def start_app(self, name):
+        """Start a program and put its new window in a tab."""
+        before = app_windows.open_windows()
+        try:
+            START_MENU.start(name)
+        except OSError as err:
+            self.status_var.set(f"{name} did not start: {err.strerror}")
+            return
+        self.status_var.set(f"Starting {name} ...")
+        self.wait_for_window(name, before, None, time.monotonic() + START_SECONDS)
+
+    def wait_for_window(self, name, before, last, end):
+        """A new window counts when it is there twice: not a short welcome picture."""
+        def belongs(window):
+            program = window.program.lower()
+            return (program in name.lower() or name.lower() in program
+                    or name.lower() in window.title.lower())
+
+        new = next((window for window in self.free_windows()
+                    if window not in before and belongs(window)), None)
+        if new is not None and new == last:
+            self.hold_window(new)
+        elif time.monotonic() < end:
+            self.root.after(400, self.wait_for_window, name, before, new, end)
+        else:
+            self.status_var.set(f"{name} opened no new window. Pick it from the + menu")
+
+    def hold_window(self, window):
+        """Put an open window in a new tab."""
+        def on_title(text):
+            tab["button"].set_text(text if len(text) <= 24 else text[:23] + "…")
+
+        def on_gone(text):
+            self.close_result_tab(tab)
+            self.status_var.set(text)
+
+        def on_tight():
+            if not tab["tall"] and tab is self.active_result:
+                self.toggle_web_size()
+            else:
+                self.status_var.set(f"{frame.name} doesn't get smaller. Drag the dividers")
+
+        try:
+            frame = AppTab(self.result_body, window, on_title,
+                           lambda: self.select_result_tab(tab), on_gone, self.toggle_web_size,
+                           on_tight)
+        except PermissionError as err:
+            self.status_var.set(str(err))
+            return
+        tab = self.add_result_tab(frame.name, frame)
+        self.select_result_tab(tab)
+        self.status_var.set("")
+`````
+
+### app_windows.py
+
+`````python
+"""The windows of other programs: which are open, and moving one around.
+
+The window is never made a part of project8. It stays a window of its own that
+is kept above the right place, so a program that hangs can't stop project8, and
+nothing in it is lost if project8 ends. All moving is asked for without waiting
+(ASYNC), for the same reason."""
+
+import ctypes
+import os
+import subprocess
+import threading
+from ctypes import wintypes
+from pathlib import Path
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+version = ctypes.WinDLL("version")
+dwmapi = ctypes.WinDLL("dwmapi")
+
+STYLE, EXTRA_STYLE = -16, -20                # GetWindowLong
+CAN_RESIZE = 0x40000
+NOT_FOR_USERS = 0x80 | 0x20 | 0x08000000     # tool window, clicks go through, never active
+ABOVE, OWNER = 3, 4                          # GetWindow
+ROOT_OWNER = 3                               # GetAncestor
+VISIBLE_FRAME, CLOAKED = 9, 14               # DwmGetWindowAttribute
+NO_SIZE, NO_MOVE, NO_ORDER, NO_ACTIVATE, ASYNC = 0x1, 0x2, 0x4, 0x10, 0x4000
+SHOW_MAXIMISED, SHOW_QUIETLY, MINIMISE_QUIETLY = 3, 4, 7
+ASYNC_PLACEMENT = 4
+SHELL_WINDOWS = {"Progman", "WorkerW", "Shell_TrayWnd"}
+ACCESS_DENIED = 5
+
+ENUM = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+
+class Placement(ctypes.Structure):
+    _fields_ = [("length", wintypes.UINT), ("flags", wintypes.UINT), ("show", wintypes.UINT),
+                ("minimised", wintypes.POINT), ("maximised", wintypes.POINT),
+                ("normal", wintypes.RECT)]
+
+
+for function, result, *arguments in (
+        (user32.EnumWindows, wintypes.BOOL, ENUM, wintypes.LPARAM),
+        (user32.GetWindow, wintypes.HWND, wintypes.HWND, wintypes.UINT),
+        (user32.GetAncestor, wintypes.HWND, wintypes.HWND, wintypes.UINT),
+        (user32.GetForegroundWindow, wintypes.HWND),
+        (user32.IsWindowVisible, wintypes.BOOL, wintypes.HWND),
+        (user32.IsIconic, wintypes.BOOL, wintypes.HWND),
+        (user32.IsZoomed, wintypes.BOOL, wintypes.HWND),
+        (user32.GetWindowLongW, wintypes.LONG, wintypes.HWND, ctypes.c_int),
+        (user32.GetWindowTextW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int),
+        (user32.GetClassNameW, ctypes.c_int, wintypes.HWND, wintypes.LPWSTR, ctypes.c_int),
+        (user32.GetWindowThreadProcessId, wintypes.DWORD, wintypes.HWND,
+         ctypes.POINTER(wintypes.DWORD)),
+        (user32.GetWindowRect, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(wintypes.RECT)),
+        (user32.GetWindowPlacement, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(Placement)),
+        (user32.SetWindowPlacement, wintypes.BOOL, wintypes.HWND, ctypes.POINTER(Placement)),
+        (user32.ShowWindowAsync, wintypes.BOOL, wintypes.HWND, ctypes.c_int),
+        (user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, ctypes.c_int,
+         ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT),
+        (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
+        (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD,
+         ctypes.c_void_p, wintypes.DWORD),
+        (kernel32.OpenProcess, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD),
+        (kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE),
+        (kernel32.QueryFullProcessImageNameW, wintypes.BOOL, wintypes.HANDLE, wintypes.DWORD,
+         wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))):
+    function.restype, function.argtypes = result, arguments
+
+
+class AppWindow:
+    """One window of another program."""
+
+    def __init__(self, handle):
+        self.handle = handle
+        self.before = None               # its place before project8 moved it
+
+    def __eq__(self, other):
+        return isinstance(other, AppWindow) and other.handle == self.handle
+
+    def __hash__(self):
+        return hash(self.handle)
+
+    # Looking ------------------------------------------------------------
+
+    @property
+    def title(self):
+        text = ctypes.create_unicode_buffer(300)
+        user32.GetWindowTextW(self.handle, text, 300)
+        return text.value
+
+    @property
+    def process(self):
+        number = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(self.handle, ctypes.byref(number))
+        return number.value
+
+    @property
+    def program(self):
+        """The name of its program, such as Google Chrome."""
+        path = _program_path(self.process)
+        return _description(path) if path else self.title
+
+    def exists(self):
+        return bool(user32.IsWindowVisible(self.handle))
+
+    def is_minimised(self):
+        return bool(user32.IsIconic(self.handle))
+
+    def is_maximised(self):
+        return bool(user32.IsZoomed(self.handle))
+
+    def is_for_users(self):
+        """A normal window you can resize, not a menu, an overlay or the desktop."""
+        if not self.exists() or user32.GetWindow(self.handle, OWNER) or not self.title:
+            return False
+        if not user32.GetWindowLongW(self.handle, STYLE) & CAN_RESIZE:
+            return False
+        if user32.GetWindowLongW(self.handle, EXTRA_STYLE) & NOT_FOR_USERS:
+            return False
+        name = ctypes.create_unicode_buffer(100)
+        user32.GetClassNameW(self.handle, name, 100)
+        return name.value not in SHELL_WINDOWS and not _is_cloaked(self.handle)
+
+    def place(self):
+        """(x, y, width, height) of what you can see of it."""
+        _, seen = self._frames()
+        return seen.left, seen.top, seen.right - seen.left, seen.bottom - seen.top
+
+    def _frames(self):
+        """With and without the invisible edges that Windows uses for resizing."""
+        whole, seen = wintypes.RECT(), wintypes.RECT()
+        user32.GetWindowRect(self.handle, ctypes.byref(whole))
+        if dwmapi.DwmGetWindowAttribute(self.handle, VISIBLE_FRAME, ctypes.byref(seen),
+                                        ctypes.sizeof(seen)):
+            seen = whole
+        return whole, seen
+
+    def is_above(self, other):
+        handle = user32.GetWindow(other, ABOVE)
+        while handle and handle != self.handle:
+            handle = user32.GetWindow(handle, ABOVE)
+        return bool(handle)
+
+    # Moving -------------------------------------------------------------
+
+    def take(self):
+        """Remember where it is. Raises PermissionError for a program that has
+        more rights than project8: Windows doesn't let us move that one."""
+        self.before = Placement(length=ctypes.sizeof(Placement))
+        user32.GetWindowPlacement(self.handle, ctypes.byref(self.before))
+        ctypes.set_last_error(0)
+        if (not self._set(None, 0, 0, 0, 0, NO_MOVE | NO_SIZE | NO_ORDER)
+                and ctypes.get_last_error() == ACCESS_DENIED):
+            raise PermissionError(f"{self.title} runs as administrator, project8 doesn't")
+
+    def move(self, x, y, width, height):
+        if self.is_minimised() or self.is_maximised():
+            self.restore()
+        whole, seen = self._frames()
+        left, top = seen.left - whole.left, seen.top - whole.top
+        right, bottom = whole.right - seen.right, whole.bottom - seen.bottom
+        self._set(None, x - left, y - top, width + left + right, height + top + bottom, NO_ORDER)
+
+    def put_above(self, other):
+        """Windows ignores "to the front" for a program that isn't being used,
+        but not "behind the one that is in front of other"."""
+        in_front = user32.GetWindow(other, ABOVE)
+        if in_front != self.handle:
+            self._set(in_front, 0, 0, 0, 0, NO_MOVE | NO_SIZE)
+
+    def put_below(self, other):
+        self._set(other, 0, 0, 0, 0, NO_MOVE | NO_SIZE)
+
+    def restore(self):
+        user32.ShowWindowAsync(self.handle, SHOW_QUIETLY)
+
+    def minimise(self):
+        user32.ShowWindowAsync(self.handle, MINIMISE_QUIETLY)
+
+    def put_back(self):
+        """To where it was before take()."""
+        self.before.flags = ASYNC_PLACEMENT
+        if self.before.show != SHOW_MAXIMISED:
+            self.before.show = SHOW_QUIETLY          # also if it was minimised
+        user32.SetWindowPlacement(self.handle, ctypes.byref(self.before))
+
+    def _set(self, after, x, y, width, height, flags):
+        return user32.SetWindowPos(self.handle, after, x, y, width, height,
+                                   flags | NO_ACTIVATE | ASYNC)
+
+
+def open_windows():
+    """The windows of other programs, the one used last first."""
+    found = []
+
+    @ENUM
+    def each(handle, _):
+        window = AppWindow(handle)
+        if window.is_for_users() and window.process != os.getpid():
+            found.append(window)
+        return True
+
+    user32.EnumWindows(each, 0)
+    return found
+
+
+def active_window():
+    """The window being used; for a dialog, the window it belongs to."""
+    return user32.GetAncestor(user32.GetForegroundWindow(), ROOT_OWNER)
+
+
+def mouse_is_down():
+    return user32.GetAsyncKeyState(1) < 0 or user32.GetAsyncKeyState(2) < 0
+
+
+def _is_cloaked(handle):
+    """Windows keeps some apps ready that aren't really open."""
+    hidden = wintypes.DWORD()
+    dwmapi.DwmGetWindowAttribute(handle, CLOAKED, ctypes.byref(hidden), 4)
+    return bool(hidden.value)
+
+
+def _program_path(process):
+    handle = kernel32.OpenProcess(0x1000, False, process)      # only to ask its name
+    if not handle:
+        return ""
+    path, size = ctypes.create_unicode_buffer(1000), wintypes.DWORD(1000)
+    done = kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size))
+    kernel32.CloseHandle(handle)
+    return path.value if done else ""
+
+
+DESCRIPTIONS = {}                    # path of a program -> what it calls itself
+
+
+def _description(path):
+    """Code.exe -> Visual Studio Code"""
+    if path not in DESCRIPTIONS:
+        DESCRIPTIONS[path] = _read_description(path) or Path(path).stem
+    return DESCRIPTIONS[path]
+
+
+def _read_description(path):
+    data = ctypes.create_string_buffer(version.GetFileVersionInfoSizeW(path, None) or 1)
+    found, size = ctypes.c_void_p(), wintypes.UINT()
+
+    def look(key):
+        return (version.VerQueryValueW(data, key, ctypes.byref(found), ctypes.byref(size))
+                and size.value > 1)
+
+    if not (version.GetFileVersionInfoW(path, 0, len(data), data)
+            and look("\\VarFileInfo\\Translation")):
+        return ""
+    language = ctypes.cast(found, ctypes.POINTER(wintypes.WORD))
+    if not look(f"\\StringFileInfo\\{language[0]:04x}{language[1]:04x}\\FileDescription"):
+        return ""
+    return ctypes.wstring_at(found.value).strip().removesuffix(".exe")
+
+
+class StartMenu:
+    """The programs in the Start menu, looked up once in the background."""
+
+    def __init__(self):
+        self.programs = {}                           # name -> what Windows starts it by
+        self.thread = threading.Thread(target=self._look, daemon=True)
+
+    def load(self):
+        if self.thread.ident is None:
+            self.thread.start()
+
+    def is_ready(self):
+        self.load()
+        return not self.thread.is_alive()
+
+    def _look(self):
+        command = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+                   "Get-StartApps | ForEach-Object { $_.Name + \"`t\" + $_.AppID }")
+        try:
+            answer = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", command], capture_output=True,
+                timeout=60, check=False, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        lines = [line.split("\t") for line in answer.decode("utf-8", "replace").splitlines()]
+        self.programs = {line[0]: line[1] for line in lines if len(line) == 2}
+
+    def find(self, words):
+        """The program meant by words: that name, else the shortest with them in it."""
+        words = words.lower()
+        names = [name for name in self.programs if words in name.lower()]
+        return min(names, key=lambda name: (name.lower() != words, len(name)), default=None)
+
+    def start(self, name):
+        # Without this VS Code would show the window it already has
+        extra = "--new-window" if name.startswith("Visual Studio Code") else ""
+        os.startfile(f"shell:AppsFolder\\{self.programs[name]}", "open", extra)
+
+
+START_MENU = StartMenu()
+`````
 
 ### web_tab.py
 
@@ -7427,7 +8017,6 @@ import shell_icons
 import theme
 from address_bar import AddressBar, SearchBox
 from theme import px
-from web_tab import SITES
 
 PINS_FILE = Path(os.environ["LOCALAPPDATA"], "project8", "pins.json")    # folders you pinned
 BAD_NAME_CHARS = set('\\/:*?"<>|')                  # Windows forbids these
@@ -7572,7 +8161,7 @@ class ExplorerChrome:
         new_menu.add_command(label="Text file", accelerator="touch", command=self.new_text_file)
         new_menu.add_separator()
         new_menu.add_command(label="Terminal", command=lambda: self.terminals.new_menu())
-        new_menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
+        new_menu.add_command(label="Web page", command=self.open_start_page)
         button(bar, "new", "New folder, file, terminal or web page",
                lambda: self.drop_down(new_menu, "new"), "New")
         gap()
@@ -9231,7 +9820,12 @@ def copy_licenses():
 
 def main():
     if OUT.exists():
-        shutil.rmtree(OUT)               # fails if it is still running
+        old = OUT.with_name("project8-app.old")
+        try:
+            OUT.rename(old)              # not possible while it is used
+        except PermissionError:
+            sys.exit("Close project8 first (or what else uses the folder project8-app)")
+        shutil.rmtree(old)
     FILES.mkdir(parents=True)
     compile_launcher()
     copy_python()
@@ -9270,8 +9864,8 @@ GROUPS = [
         "changes.py", "revert.py", "recycle_bin.py"]),
     ("Clipboard and dragging", [
         "file_clipboard.py", "file_drag.py", "move_drag.py", "com.py"]),
-    ("Web tabs", [
-        "web_tab.py", "web_page.py"]),
+    ("Programs and web pages in tabs", [
+        "app_tab.py", "app_windows.py", "web_tab.py", "web_page.py"]),
     ("Window and look", [
         "gui_chrome.py", "address_bar.py", "theme.py", "shell_icons.py"]),
     ("Small helpers", [
@@ -9282,7 +9876,7 @@ GROUPS = [
     ("Tests", [
         "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
         "tests/test_linux.py", "tests/test_clipboard.py", "tests/test_drag.py",
-        "tests/test_web.py", "tests/other_program.ps1"]),
+        "tests/test_web.py", "tests/test_apps.py", "tests/other_program.ps1"]),
 ]
 LANGUAGES = {".py": "python", ".c": "c", ".rc": "c", ".manifest": "xml", ".ps1": "powershell",
              ".sh": "bash"}
@@ -10453,6 +11047,171 @@ class WebTabs(AppTest):
             self.assertIn("no.dll", self.app.open_web("about:blank"))
         finally:
             web_page.LOADER, web_page.WebPage._environment = loader, environment
+
+
+if __name__ == "__main__":
+    unittest.main()
+`````
+
+### tests/test_apps.py
+
+`````python
+"""Windows of other programs in a tab. PowerShell plays the other program."""
+
+import ctypes
+import subprocess
+import unittest
+
+import app_windows
+from app_tab import AppTab
+from helper import AppTest
+
+user32 = ctypes.windll.user32
+TITLES = "project8 app one", "project8 app two"
+WINDOW = """
+Add-Type -AssemblyName System.Windows.Forms
+$form = New-Object Windows.Forms.Form -Property @{
+    Text = '%s'; StartPosition = 'Manual'; Location = '40,60'; Size = '420,300' }
+[void]$form.ShowDialog()
+"""
+
+
+def close_to(one, other):
+    return all(abs(a - b) <= 2 for a, b in zip(one, other))
+
+
+class Apps(AppTest):
+    def setUp(self):
+        super().setUp()
+        self.root.deiconify()
+        self.root.state("normal")
+        self.root.geometry("1400x900+200+40")
+        self.wait(0.3)
+        self.others = []
+        for title in TITLES:
+            other = subprocess.Popen(
+                ["powershell", "-NoProfile", "-STA", "-Command", WINDOW % title],
+                creationflags=subprocess.CREATE_NO_WINDOW)
+            self.others.append(other)
+            self.addCleanup(other.wait)
+            self.addCleanup(other.kill)
+        self.wait_for(lambda: all(self.find(title) for title in TITLES), "the two programs")
+        self.windows = [self.find(title) for title in TITLES]
+        self.homes = [window.place() for window in self.windows]
+
+    def tearDown(self):
+        for tab in self.tabs():
+            self.app.close_result_tab(tab)
+        self.root.deiconify()
+        super().tearDown()
+
+    @staticmethod
+    def find(title):
+        return next((w for w in app_windows.open_windows() if w.title == title), None)
+
+    def tabs(self):
+        return [tab for tab in self.app.result_tabs if isinstance(tab["frame"], AppTab)]
+
+    def hold(self, number):
+        """app <title>, until the window is in its tab."""
+        self.run_command(f"app {TITLES[number]}")
+        tab = self.tabs()[-1]
+        self.assertEqual(tab["frame"].window, self.windows[number])
+        self.wait_in(tab)
+        return tab
+
+    def wait_in(self, tab):
+        def is_there():
+            area = tab["frame"].area
+            return tab["frame"].arrived and close_to(
+                tab["frame"].window.place(),
+                (area.winfo_rootx(), area.winfo_rooty(), area.winfo_width(), area.winfo_height()))
+        self.wait_for(is_there, "the window in its tab")
+
+    def test_follows_the_tab(self):
+        tab = self.hold(0)
+        self.root.geometry("1300x850+260+70")
+        self.wait(0.3)
+        self.wait_in(tab)
+        self.app.toggle_web_size()
+        self.wait(0.3)
+        self.wait_in(tab)
+        self.app.toggle_web_size()
+
+    def test_goes_back_when_the_tab_is_closed(self):
+        self.app.close_result_tab(self.hold(0))
+        self.wait_for(lambda: close_to(self.windows[0].place(), self.homes[0]), "the old place")
+        self.assertIsNone(self.others[0].poll(), "the program must stay open")
+
+    def test_one_tab_for_each_window(self):
+        first, _ = self.hold(0), self.hold(1)
+        self.assertEqual(len(self.tabs()), 2)
+        main = first["frame"].main
+        # Windows only lets a real click make project8 the window being used
+        free = first["button"].master                # the bar with the tabs
+        user32.SetCursorPos(free.winfo_rootx() + free.winfo_width() - 5, free.winfo_rooty() + 3)
+        user32.mouse_event(0x2, 0, 0, 0, 0)
+        user32.mouse_event(0x4, 0, 0, 0, 0)
+        self.wait_for(lambda: app_windows.active_window() == main, "project8 to be used")
+        self.wait_for(lambda: self.windows[1].is_above(main)
+                      and not self.windows[0].is_above(main), "only the second window in front")
+        self.app.select_result_tab(first)
+        self.wait_for(lambda: self.windows[0].is_above(main)
+                      and not self.windows[1].is_above(main), "only the first window in front")
+
+    def test_tall_only_where_you_want_it(self):
+        first = self.hold(0)
+        self.app.toggle_web_size()
+        self.wait(0.3)
+        self.wait_in(first)
+        second = self.hold(1)
+        self.assertGreater(first["frame"].window.place()[3], second["frame"].window.place()[3])
+
+    def test_the_next_window_of_the_same_program(self):
+        """Chrome: first "Who's using Chrome?", then the real window."""
+        tab = self.hold(0)
+        other = subprocess.Popen(
+            ["powershell", "-NoProfile", "-STA", "-Command", WINDOW % "project8 app three"],
+            creationflags=subprocess.CREATE_NO_WINDOW)
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        tab["frame"].looked = float("inf")            # as if it opened just now
+        self.wait_for(lambda: self.find("project8 app three"), "the new window")
+        self.others[0].kill()
+        self.wait_for(lambda: tab["frame"].window.title == "project8 app three", "the swap")
+        self.wait_in(tab)
+
+    def test_dragged_away(self):
+        self.hold(0)
+        self.windows[0].move(60, 80, 500, 400)
+        self.wait_for(lambda: not self.tabs(), "the tab to close")
+        self.wait(0.3)
+        self.assertTrue(close_to(self.windows[0].place(), (60, 80, 500, 400)))
+
+    def test_program_closed(self):
+        self.hold(0)
+        self.others[0].kill()
+        self.wait_for(lambda: not self.tabs(), "the tab to close")
+
+    def test_minimised_with_project8(self):
+        tab = self.hold(0)
+        self.root.iconify()
+        self.wait_for(self.windows[0].is_minimised, "the window to be minimised too")
+        self.root.deiconify()
+        self.wait_in(tab)
+
+    def test_unknown_name(self):
+        self.run_command("app no such program here")
+        self.wait_for(lambda: "No open window" in self.app.status_var.get(), "the message")
+
+
+class Names(unittest.TestCase):
+    def test_start_menu(self):
+        menu = app_windows.StartMenu()
+        menu.programs = {"Notepad++": "1", "Notepad": "2", "Word": "3"}
+        self.assertEqual(menu.find("notepad"), "Notepad")
+        self.assertEqual(menu.find("note"), "Notepad")
+        self.assertIsNone(menu.find("excel"))
 
 
 if __name__ == "__main__":

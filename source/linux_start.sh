@@ -3,7 +3,7 @@
 #   - a word to project8 before each command, so  revert  can take it back
 #   - rm for files on Windows drives goes to the Recycle Bin
 #   - @ stands for the files selected in the file list
-#   - changes, revert, trash, restore and web, which project8 itself runs
+#   - changes, revert, trash, restore, web and app, which project8 itself runs
 #   - a quick Tab for commands
 . /etc/profile
 for file in ~/.bash_profile ~/.bash_login ~/.profile; do
@@ -45,7 +45,7 @@ _p8_before() {
     case $line in
         *[\>\|\&\;\`\$]*) ;;
         ls|ls\ *|ll|cd|cd\ *|pwd|clear|history|exit|cat\ *|less\ *|head\ *|tail\ *|grep\ *|\
-        changes|revert*|trash*|restore*|web\ *) return ;;
+        changes|revert*|trash*|restore*|web\ *|app\ *) return ;;
     esac
     _p8_ask 5 before "$PWD" "$line"
 }
@@ -117,7 +117,7 @@ revert() {
     read -r -p "$P8_ANSWER " answer
     _p8_ask 600 answer "$answer" && printf '%s\n' "$P8_ANSWER"
 }
-for name in trash restore web; do
+for name in trash restore web app; do
     # Unless Linux has one by that name. Programs of Windows (/mnt/...) don't
     # count: Git brings a restore of its own.
     case $(type -t "$name"):$(type -P "$name") in
@@ -131,7 +131,7 @@ if [ -n "$P8_DIR" ]; then
     PS0='$(_p8_before)'"$PS0"
     bind -x '"\C-x@": _p8_at'
 else
-    unset -f rm changes revert trash restore web
+    unset -f rm changes revert trash restore web app
 fi
 
 # Tab on a command. bash would look through all Windows folders each time, which

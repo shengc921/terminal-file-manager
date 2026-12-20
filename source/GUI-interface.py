@@ -13,6 +13,8 @@ import revert
 import shell_icons
 import theme
 import wsl_bridge
+from app_tab import AppTabs
+from app_windows import START_MENU
 from changes import Changes
 from com import ComError
 from file_clipboard import FileClipboard
@@ -23,7 +25,7 @@ from theme import px
 from web_tab import SITES, WebTab
 
 
-class FileExplorerApp(ExplorerChrome):
+class FileExplorerApp(ExplorerChrome, AppTabs):
 
     def __init__(self, root):
         self.root = root
@@ -286,10 +288,9 @@ class FileExplorerApp(ExplorerChrome):
     # ------------------------------------------------------------------
 
     def build_results(self, frame):
-        # list of dicts: title, frame, button, tree (None for a web page)
+        # list of dicts: title, frame, button, tree (None for a web page or a program)
         self.result_tabs = []
         self.active_result = None
-        self.web_expanded = False    # web pages cover the file list too
 
         theme.line(frame).pack(fill="x")
         self.result_bar = tk.Frame(frame, bg=theme.LIST, padx=px(8), pady=px(5))
@@ -298,16 +299,21 @@ class FileExplorerApp(ExplorerChrome):
         tk.Label(self.result_bar, textvariable=self.status_var, bg=theme.LIST, fg=theme.MUTED,
                  font=theme.UI_SMALL, padx=px(6), pady=px(4)).pack(side="right")
 
-        plus = theme.IconButton(self.result_bar, "new", "New web tab",
-                                lambda: self.open_web(SITES["google"]), look="List")
+        START_MENU.load()
+        menu = tk.Menu(self.result_bar, tearoff=0)
+        menu.configure(postcommand=lambda: self.app_menu(menu))
+        plus = theme.IconButton(
+            self.result_bar, "new", "Put a program or a web page here",
+            lambda: menu.tk_popup(plus.winfo_rootx(), plus.winfo_rooty() + plus.winfo_height()),
+            look="List")
         plus.pack(side="left", padx=(0, px(4)))
 
         self.result_body = tk.Frame(frame, bg=theme.LIST)
         self.result_body.pack(fill="both", expand=True)
         self.result_placeholder = tk.Label(
             self.result_body,
-            text="Results of  ls *.pdf  or  find notes  open here as tabs\n"
-                 "So do websites:  web cyberchef  or the + button",
+            text="Put a program here with the + button:  Chrome, VS Code, Notepad ...\n"
+                 "or type  app notepad     (websites:  web cyberchef)",
             bg=theme.LIST, fg=theme.FAINT, font=theme.UI,
         )
         self.result_placeholder.pack(expand=True)
@@ -394,22 +400,26 @@ class FileExplorerApp(ExplorerChrome):
         self.select_result_tab(tab)
         return None
 
+    def open_start_page(self):
+        self.open_web(SITES["google"])
+
     def toggle_web_size(self):
-        self.web_expanded = not self.web_expanded
+        """Web pages and programs can cover the file list too, each tab by itself."""
+        self.active_result["tall"] = not self.active_result["tall"]
         self.fit_results()
 
     def fit_results(self):
-        """Hide the file list while an expanded web page is being shown."""
+        """Hide the file list while an expanded web page or program is being shown."""
         tab = self.active_result
         is_web = tab is not None and tab["tree"] is None
-        self.lists.paneconfigure(self.top_frame, hide=is_web and self.web_expanded)
+        self.lists.paneconfigure(self.top_frame, hide=is_web and tab["tall"])
         if is_web:
             tab["frame"].expand_button.set_icon(
-                *(("shrink", "Show the file list again") if self.web_expanded
+                *(("shrink", "Show the file list again") if tab["tall"]
                   else ("expand", "Full height")))
 
     def add_result_tab(self, title, frame, tree=None):
-        tab = {"title": title, "frame": frame, "tree": tree}
+        tab = {"title": title, "frame": frame, "tree": tree, "tall": False}
         tab["button"] = theme.TabButton(
             self.result_bar, title, on_click=lambda: self.select_result_tab(tab),
             on_close=lambda: self.close_result_tab(tab))

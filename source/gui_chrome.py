@@ -38,7 +38,6 @@ import shell_icons
 import theme
 from address_bar import AddressBar, SearchBox
 from theme import px
-from web_tab import SITES
 
 PINS_FILE = Path(os.environ["LOCALAPPDATA"], "project8", "pins.json")    # folders you pinned
 BAD_NAME_CHARS = set('\\/:*?"<>|')                  # Windows forbids these
@@ -183,7 +182,7 @@ class ExplorerChrome:
         new_menu.add_command(label="Text file", accelerator="touch", command=self.new_text_file)
         new_menu.add_separator()
         new_menu.add_command(label="Terminal", command=lambda: self.terminals.new_menu())
-        new_menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
+        new_menu.add_command(label="Web page", command=self.open_start_page)
         button(bar, "new", "New folder, file, terminal or web page",
                lambda: self.drop_down(new_menu, "new"), "New")
         gap()

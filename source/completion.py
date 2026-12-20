@@ -18,6 +18,7 @@ from web_tab import SITES
 OURS = CORE_COMMANDS | UNIX_COMMANDS | {"linux"}
 BEFORE_A_COMMAND = {"linux", "sudo", "which"}        # a command comes after these too
 NEXT_WORD = {
+    "app": ["chrome", "claude", "notepad", "vscode"],
     "web": sorted(SITES),
     "git": ["add", "branch", "checkout", "clone", "commit", "diff", "fetch", "init", "log",
             "merge", "pull", "push", "rebase", "remote", "reset", "restore", "revert",
