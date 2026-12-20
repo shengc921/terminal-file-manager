@@ -1,14 +1,17 @@
-"""Makes project8.exe. Run this in the project folder:
+"""Makes project8.exe. Run this in the folder "source":
 
     python build/build.py
 
-The result is dist/project8, and the same as a zip to give to others:
+It makes the folder project8-app beside "source", and dist/project8-app.zip with
+the same inside, to give to others:
 
     project8.exe    the launcher (launcher.c)
-    app             the project8 files
-    python          the parts of this computer's Python that project8 uses,
-                    with Tk and Pillow, so nobody has to install them
+    README.md       the guide
+    files           what the exe needs: the project8 code, and the parts of this
+                    computer's Python that it uses, with Tk and Pillow, so
+                    nobody has to install them
 
+It also renews project8-source.md, all code in one file (one_file.py).
 It needs gcc, for example from MSYS2 (https://www.msys2.org).
 """
 
@@ -24,9 +27,13 @@ from pathlib import Path
 
 import PIL
 
+import one_file
+
 PROJECT = Path(__file__).resolve().parent.parent
 HERE = PROJECT / "build"
-OUT = PROJECT / "dist" / "project8"
+OUT = PROJECT.parent / "project8-app"
+FILES = OUT / "files"
+PACK = PROJECT / "dist" / "project8-app"
 PYTHON = Path(sys.base_prefix)
 VERSION = f"python{sys.version_info.major}{sys.version_info.minor}"
 
@@ -70,7 +77,7 @@ def pack_library(target):
 
 
 def copy_python():
-    target = OUT / "python"
+    target = FILES / "python"
     target.mkdir()
     for name in (f"{VERSION}.dll", "python3.dll", "python.exe", "vcruntime140.dll",
                  "vcruntime140_1.dll"):
@@ -89,17 +96,19 @@ def copy_python():
 
 
 def copy_app():
-    target = OUT / "app"
+    target = FILES / "app"
     target.mkdir()
     for pattern in APP:
         for path in PROJECT.glob(pattern):
             shutil.copy2(path, target)
-    for name in ("README.md", "README.zh.md", "install.ps1"):
-        shutil.copy2(PROJECT / name, OUT)
+    shutil.copy2(PROJECT / "install.ps1", FILES)
+    guide = (PROJECT.parent / "README.md").read_text(encoding="utf-8")
+    guide = guide.replace("[中文](source/README.zh.md)\n\n", "")      # not in this folder
+    (OUT / "README.md").write_text(guide, encoding="utf-8")
 
 
 def copy_licenses():
-    target = OUT / "licenses"
+    target = FILES / "licenses"
     target.mkdir()
     shutil.copy2(PYTHON / "LICENSE.txt", target / "Python.txt")
     shutil.copy2(PROJECT / "WebView2Loader.LICENSE.txt", target / "WebView2Loader.txt")
@@ -114,12 +123,13 @@ def copy_licenses():
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)               # fails if it is still running
-    OUT.mkdir(parents=True)
+    FILES.mkdir(parents=True)
     compile_launcher()
     copy_python()
     copy_app()
     copy_licenses()
-    pack = shutil.make_archive(str(OUT), "zip", OUT.parent, OUT.name)
+    pack = shutil.make_archive(str(PACK), "zip", OUT.parent, OUT.name)
+    print(one_file.write())
     size = sum(path.stat().st_size for path in OUT.rglob("*") if path.is_file())
     print(f"{OUT / 'project8.exe'}\n{pack}\n"
           f"{size / 1e6:.0f} MB, as a zip {os.path.getsize(pack) / 1e6:.0f} MB")

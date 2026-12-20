@@ -1,6 +1,6 @@
 # project8：文件管理器 + 终端，在同一个窗口
 
-[English](README.md)
+[English](../README.md)
 
 左边是文件，右边是终端，两边永远在同一个文件夹：
 
@@ -57,15 +57,15 @@ sudo apt install file binutils xxd libimage-exiftool-perl binwalk zip unzip gdb 
 
 ## 安装和打开
 
-1. 解压 `project8.zip`，把 `project8` 文件夹放到你想长期保存的地方。
-2. 打开 `project8.exe`。
+1. 把 `project8-app` 文件夹放到你想长期保存的地方。拿到的是 `project8-app.zip` 就先解压。
+2. 打开里面的 `project8.exe`。
 
-`project8.exe` 要和 `app`、`python` 两个文件夹放在一起，分开就打不开。程序没有签名，所以 Windows 可能会提醒"未知发布者"。
+`project8.exe` 要和 `files` 文件夹放在一起，分开就打不开。程序没有签名，所以 Windows 可能会提醒"未知发布者"。
 
 想加进开始菜单和桌面，就在那个文件夹里打开 PowerShell，运行一次。移动了文件夹要再运行一次。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
+powershell -ExecutionPolicy Bypass -File files\install.ps1
 ```
 
 ## 前五分钟
@@ -315,7 +315,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `changes` 里少了某个改动 | 它是在 PowerShell、Command Prompt 或 Linux 内部（`/mnt` 以外）做的，或在超过 2000 个文件的文件夹深处。 |
 | `needs administrator rights` | 见第 13 节。 |
 | 打字没有反应 | 有程序或 `revert` 还在等，按 Ctrl+C。 |
-| 快捷方式打不开 | 再运行一次 `install.ps1`。 |
+| 快捷方式打不开 | 再运行一次 `files\install.ps1`，见[安装和打开](#安装和打开)。 |
 | 更新后没有变化 | 把 project8 完全关掉，再打开。 |
 
 ## 限制
@@ -333,6 +333,8 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 - 脚本删掉的文件，在关掉 project8 之前仍会占用空间，这样 `revert` 才能找回来。
 
 ## 给开发者
+
+代码在 `source` 文件夹里，下面的命令也在那个文件夹里运行。想一次看完全部代码，打开 `project8-source.md`。
 
 | 文件 | 内容 |
 |---|---|
@@ -362,7 +364,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `move_drag.py` | 把文件拖到文件夹上 |
 | `completion.py` | 按 Tab 时补全命令 |
 | `com.py` | 调用 Windows 的 COM 对象，网页和拖放都用它 |
-| `build` | 生成 `project8.exe`：`launcher.c` 是程序本身，`build.py` 把全部东西放在一起 |
+| `build` | 生成 `project8.exe`：`launcher.c` 是程序本身，`build.py` 把全部东西放在一起，`one_file.py` 生成 `project8-source.md` |
 | `tests` | 自动测试 |
 | `theme.py` | 颜色、字体、图标、圆角控件 |
 | `install.ps1` `project8.ico` | 安装快捷方式 / 图标 |
@@ -384,7 +386,7 @@ python GUI-interface.py
 python build/build.py
 ```
 
-大约 15 秒，会生成 `dist\project8\project8.exe` 和可以给别人的 `dist\project8.zip`。需要 `gcc`，例如 [MSYS2](https://www.msys2.org) 里的。exe 是一个很小的 C 程序，用旁边自带的 Python 来运行。**改了代码要重新生成**，因为 exe 用的是 `app` 里的那一份。生成前先关掉 project8。
+大约 15 秒，会生成 `project8-app` 文件夹、可以给别人的 `source\dist\project8-app.zip`，还有 `project8-source.md`。需要 `gcc`，例如 [MSYS2](https://www.msys2.org) 里的。exe 是一个很小的 C 程序，用旁边自带的 Python 来运行。**改了代码要重新生成**，因为 exe 用的是 `files` 里的那一份。生成前先关掉 project8。
 
 ### 测试
 

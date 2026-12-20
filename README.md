@@ -1,6 +1,6 @@
 # project8: a file manager and a terminal in one window
 
-[中文](README.zh.md)
+[中文](source/README.zh.md)
 
 Files on the left, a terminal on the right, and both are always in the same folder:
 
@@ -57,15 +57,15 @@ sudo apt install file binutils xxd libimage-exiftool-perl binwalk zip unzip gdb 
 
 ## Install and open
 
-1. Unzip `project8.zip` and put the folder `project8` where you want to keep it.
-2. Open `project8.exe`.
+1. Put the folder `project8-app` where you want to keep it. If you got `project8-app.zip`, unzip it first.
+2. Open `project8.exe` in it.
 
-Keep `project8.exe` together with the folders `app` and `python`; it doesn't work without them. Windows may warn about an unknown publisher, because the program isn't signed.
+Keep `project8.exe` together with the folder `files`; it doesn't work without it. Windows may warn about an unknown publisher, because the program isn't signed.
 
 To add it to the Start menu and the desktop, open PowerShell in that folder and run this once. Run it again if you move the folder.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
+powershell -ExecutionPolicy Bypass -File files\install.ps1
 ```
 
 ## First five minutes
@@ -315,7 +315,7 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | A change is missing in `changes` | It was made in PowerShell or Command Prompt, inside Linux (outside `/mnt`), or deep in a folder with more than 2000 files. |
 | `needs administrator rights` | See [part 13](#13-protected-folders-administrator). |
 | Nothing happens when you type | A program or a `revert` is still waiting. Press Ctrl+C. |
-| The shortcut stopped working | Run `install.ps1` again. |
+| The shortcut stopped working | Run `files\install.ps1` again, see [Install and open](#install-and-open). |
 | After an update, nothing changed | Close project8 completely and open it again. |
 
 ## Limits
@@ -333,6 +333,8 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 - A file that a script deletes keeps taking up space until you close project8, so that `revert` can bring it back.
 
 ## For developers
+
+The code is in the folder `source`. Run the commands below in that folder. To read everything in one file, open `project8-source.md`.
 
 | File | What is in it |
 |---|---|
@@ -362,7 +364,7 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | `move_drag.py` | Dragging a file onto a folder |
 | `completion.py` | What Tab fills in for commands |
 | `com.py` | Calling Windows' COM objects, for web pages and dragging |
-| `build` | Makes `project8.exe`: `launcher.c` is the program, `build.py` puts everything together |
+| `build` | Makes `project8.exe`: `launcher.c` is the program, `build.py` puts everything together, `one_file.py` makes `project8-source.md` |
 | `tests` | The automatic tests |
 | `theme.py` | Colours, fonts, icons, rounded widgets |
 | `install.ps1` `project8.ico` | Makes the shortcuts / the icon |
@@ -384,7 +386,7 @@ python GUI-interface.py
 python build/build.py
 ```
 
-This takes about 15 seconds and makes `dist\project8\project8.exe` and `dist\project8.zip`, the one to give to others. It needs `gcc`, for example from [MSYS2](https://www.msys2.org). The exe is a small C program that runs the Python beside it. **After changing the code, build again**: the exe has its own copy in `app`. Close project8 first.
+This takes about 15 seconds and makes the folder `project8-app`, the zip `source\dist\project8-app.zip` to give to others, and `project8-source.md`. It needs `gcc`, for example from [MSYS2](https://www.msys2.org). The exe is a small C program that runs the Python beside it. **After changing the code, build again**: the exe has its own copy in `files`. Close project8 first.
 
 ### Tests
 

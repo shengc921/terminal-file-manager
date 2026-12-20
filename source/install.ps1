@@ -2,10 +2,11 @@
 # Run it again if this folder is moved:
 #     powershell -ExecutionPolicy Bypass -File install.ps1
 
-# project8.exe, beside this file or made by build\build.py. Without it, Python runs it.
-$program = 'project8.exe', 'dist\project8\project8.exe' |
+# The exe is one folder up from project8-app\files, or beside the folder source.
+# Without it, Python runs the code.
+$program = '..\project8.exe', '..\project8-app\project8.exe' |
     ForEach-Object { Join-Path $PSScriptRoot $_ } | Where-Object { Test-Path $_ } |
-    Select-Object -First 1
+    Select-Object -First 1 | Resolve-Path | ForEach-Object Path
 $arguments = ''
 $icon = $program
 if (-not $program) {
@@ -14,6 +15,9 @@ if (-not $program) {
     $icon = Join-Path $PSScriptRoot 'project8.ico'
 }
 $places = [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')
+# Pinned to the taskbar by you? Then that shortcut has to follow too
+$taskbar = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'
+if (Test-Path (Join-Path $taskbar 'project8.lnk')) { $places += $taskbar }
 
 # A shortcut also carries the name the program gives itself ("project8"), so
 # Windows knows the window belongs to it. Only this Windows interface sets it.
