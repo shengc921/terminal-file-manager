@@ -23,7 +23,6 @@ sys.path.insert(0, str(PROJECT))
 import recycle_bin
 import revert
 import theme
-import web_page
 import wsl_bridge
 from terminal_tabs import TerminalTabs
 
@@ -44,7 +43,6 @@ class Window:
     @classmethod
     def get(cls):
         if cls.root is None:
-            web_page.DATA_FOLDER = HOME / "web"
             theme.sharp_text()
             cls.root = tk.Tk()
             theme.setup(cls.root)

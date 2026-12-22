@@ -20,7 +20,7 @@ dwmapi = ctypes.WinDLL("dwmapi")
 STYLE, EXTRA_STYLE = -16, -20                # GetWindowLong
 CAN_RESIZE = 0x40000
 NOT_FOR_USERS = 0x80 | 0x20 | 0x08000000     # tool window, clicks go through, never active
-ABOVE, OWNER = 3, 4                          # GetWindow
+BELOW, ABOVE, OWNER = 2, 3, 4                # GetWindow
 ROOT_OWNER = 3                               # GetAncestor
 VISIBLE_FRAME, CLOAKED = 9, 14               # DwmGetWindowAttribute
 NO_SIZE, NO_MOVE, NO_ORDER, NO_ACTIVATE, ASYNC = 0x1, 0x2, 0x4, 0x10, 0x4000
@@ -57,6 +57,7 @@ for function, result, *arguments in (
         (user32.ShowWindowAsync, wintypes.BOOL, wintypes.HWND, ctypes.c_int),
         (user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, ctypes.c_int,
          ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT),
+        (user32.GetCursorPos, wintypes.BOOL, ctypes.POINTER(wintypes.POINT)),
         (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
         (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD,
          ctypes.c_void_p, wintypes.DWORD),
@@ -98,7 +99,7 @@ class AppWindow:
     def program(self):
         """The name of its program, such as Google Chrome."""
         path = _program_path(self.process)
-        return _description(path) if path else self.title
+        return description(path) if path else self.title
 
     def exists(self):
         return bool(user32.IsWindowVisible(self.handle))
@@ -209,6 +210,25 @@ def active_window():
     return user32.GetAncestor(user32.GetForegroundWindow(), ROOT_OWNER)
 
 
+def mouse_place():
+    point = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(point))
+    return point.x, point.y
+
+
+def first_behind(window, x, y, skip):
+    """The window you see at this point if window and those in skip weren't there."""
+    handle = user32.GetWindow(window.handle, BELOW)
+    while handle:
+        behind = AppWindow(handle)
+        if behind.exists() and not _is_cloaked(handle) and behind not in skip:
+            left, top, width, height = behind.place()
+            if left <= x < left + width and top <= y < top + height:
+                return handle
+        handle = user32.GetWindow(handle, BELOW)
+    return None
+
+
 def mouse_is_down():
     return user32.GetAsyncKeyState(1) < 0 or user32.GetAsyncKeyState(2) < 0
 
@@ -233,7 +253,7 @@ def _program_path(process):
 DESCRIPTIONS = {}                    # path of a program -> what it calls itself
 
 
-def _description(path):
+def description(path):
     """Code.exe -> Visual Studio Code"""
     if path not in DESCRIPTIONS:
         DESCRIPTIONS[path] = _read_description(path) or Path(path).stem

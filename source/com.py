@@ -1,4 +1,4 @@
-"""Talking to Windows' COM objects, used for web pages and for dragging files.
+"""Talking to Windows' COM objects, used for dragging files.
 
 You don't call the functions of a COM object by name, you call "function number
 5 of this object". call() does that. ComObject is the other way round: an object

@@ -12,7 +12,7 @@ Files on the left, a terminal on the right, and both are always in the same fold
 | sidebar | file list         | terminal (tabs) |
 |         |-------------------|                 |
 |         | tabs: results,    |                 |
-|         | websites, Changes,|                 |
+|         | programs, Changes,|                 |
 |         | Revert, bin       |                 |
 +-----------------------------------------------+
 ```
@@ -36,7 +36,6 @@ It looks like Windows File Explorer in dark mode, and every divider can be dragg
 |---|---|---|
 | **Windows 11** | Yes | Developed and tested only on Windows 11. It doesn't run on Linux or macOS. |
 | **WSL with a Linux** | For the Linux terminal | See below. Without it, project8 opens its own simpler terminal. |
-| **Edge WebView2** | For web tabs | Already part of Windows 11 |
 
 `project8.exe` brings its own Python. Only to run or change the source code do you need Python yourself; see [For developers](#for-developers).
 
@@ -115,7 +114,7 @@ Each tab has its own folder, and the file list follows the tab you are in. `exit
 | Find files by name, subfolders too | Type part of the name in the search box and press Enter |
 | Find text inside files | `grep -r flag .` |
 | See size, type and dates of a file | Select it and click **Details** |
-| Open a file in its Windows app | Double-click it, or **Open** |
+| Open a file in its Windows app | Double-click it, or **Open**. It opens in a tab, see [part 10](#10-programs-and-websites-inside-the-window) |
 | Open this folder in File Explorer | **...** → **Open in Explorer** |
 
 Search results open as a tab at the bottom left. Right-click a result → **Reveal in folder** to go where it is.
@@ -152,7 +151,7 @@ When you press Enter in Linux, `@` changes into the real names, so you see what 
 **By dragging** one file or folder by its icon or name:
 
 - **Onto a folder:** moves it there. The folder turns green, and you see the `mv` in the terminal. It can be a folder in the list, in the sidebar, or a part of the address bar (to move something up).
-- **Out:** onto another program or a web tab. It gets a copy.
+- **Out:** onto another program, also one in a tab. It gets a copy.
 - **In:** drop files from another program on the file list. They are copied into the folder you are in, and you see the `cp` in the terminal.
 
 Press Esc while dragging to cancel. A move can be taken back with `revert`. For several files, use cut or copy and paste.
@@ -227,20 +226,21 @@ Good to know:
 
 ### 10. Programs and websites inside the window
 
-**Programs: Chrome, VS Code, Notepad, Claude ...** Click **+** at the bottom left and choose an open window, or start a program. Or type it:
+The area under the file list holds windows of your other programs: Chrome, VS Code, Notepad, Claude ... One tab is one window. There are four ways to get one in:
 
-| Type | What happens |
+| Do this | What happens |
 |---|---|
-| `app chrome` | Puts an open Chrome window in a tab. If there is none, Chrome starts |
-| `app chrome` again | The next Chrome window gets its own tab |
-| `app vscode`, `app notepad`, `app claude` | Any program in the Start menu works, also part of its name |
+| Double-click a file, or **Open** | It opens in its Windows app, and that window comes into a tab |
+| Drag a window by its title bar onto the area | It gets a tab when you let go |
+| **+** at the bottom left | Choose an open window, or start a program |
+| `app chrome`, `app vscode`, `app notepad` | An open window of that program, or a new one. Again: the next window |
 
-- One tab is one window. The window moves and resizes with the tab.
+- The window moves and resizes with its tab.
 - **To take it out**, drag it away by its title bar, maximise it, or close the tab with **×**. The program stays open; only its own × closes it.
 - You can drag a file from the file list into the program, for example into VS Code.
 - The double arrow makes the tab taller, over the file list. A program that can't get small enough does this by itself.
 
-**Websites**
+**Websites** open in a new window of your own browser, also in a tab:
 
 | Type | What opens |
 |---|---|
@@ -248,7 +248,7 @@ Good to know:
 | `web example.com` | That address |
 | `web what is rot13` | A Google search |
 
-**+** > **Web page** opens Google. The double arrow next to the address makes the page taller. In a web page, copy with the normal Ctrl+C, and paste into the terminal with Ctrl+Shift+V.
+You are signed in to the same accounts as always, because it is your own browser. project8 stores no cookies, passwords or history.
 
 ### 11. Try out your own website
 
@@ -287,7 +287,7 @@ These are project8's own, and work in Linux and project8 tabs:
 | `revert 5`, `revert 5-10`, `revert` | Takes back a step, several, or lets you choose from all |
 | `trash`, `trash word` | Opens the Recycle Bin, or only names with that word |
 | `restore name`, `restore 2026-12-20` | Puts back a file, or a whole day |
-| `web address` | Opens a website |
+| `web address` | Opens a website in your browser, in a tab |
 | `app name` | Puts the window of a program in a tab |
 
 In Linux, all other commands are the normal ones. A project8 terminal has its own versions of these:
@@ -376,12 +376,11 @@ The code is in the folder `source`. Run the commands below in that folder. To re
 | `ports.py` | Checks whether a command opened a port (is it a server?) |
 | `wsl_bridge.py` | Decides whether a command runs in Windows or WSL |
 | `app_tab.py` `app_windows.py` | A tab with the window of another program / finding and moving such windows |
-| `web_tab.py` `web_page.py` | The web tab / talking to WebView2 |
-| `WebView2Loader.dll` | Microsoft's official starter for WebView2, from their NuGet package, with its license |
+| `websites.py` | The command `web`: opens your browser |
 | `file_clipboard.py` `file_drag.py` | Files on the Windows clipboard / dragged to and from other programs |
 | `move_drag.py` | Dragging a file onto a folder |
 | `completion.py` | What Tab fills in for commands |
-| `com.py` | Calling Windows' COM objects, for web pages and dragging |
+| `com.py` | Calling Windows' COM objects, for dragging |
 | `build` | Makes `project8.exe`: `launcher.c` is the program, `build.py` puts everything together, `one_file.py` makes `project8-source.md` |
 | `tests` | The automatic tests |
 | `theme.py` | Colours, fonts, icons, rounded widgets |
@@ -416,12 +415,11 @@ python -m unittest discover tests
 
 `OK` at the end means everything works. A project8 window opens and works by itself; it moves the mouse too, so don't use the mouse, the keyboard or the clipboard meanwhile. Run one part with `-p`, for example `python -m unittest discover tests -p test_linux.py`.
 
-The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard, dragging, web tabs and programs in tabs.
+The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard, dragging and programs in tabs.
 
 ### Things you may want to change
 
-
-- Short names for websites: `SITES` in `web_tab.py`
+- Short names for websites: `SITES` in `websites.py`
 - How long before a command gets its own tab: `OWN_TAB_SECONDS` in `cli_interface.py`
 - How long a path can be before the prompt shortens it: `MAX_PROMPT` in `cli_interface.py`
 - Colours, and how high the file list is (`TOP_SHARE`): the top of `theme.py`

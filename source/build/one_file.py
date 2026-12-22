@@ -17,8 +17,8 @@ GROUPS = [
         "changes.py", "revert.py", "recycle_bin.py"]),
     ("Clipboard and dragging", [
         "file_clipboard.py", "file_drag.py", "move_drag.py", "com.py"]),
-    ("Programs and web pages in tabs", [
-        "app_tab.py", "app_windows.py", "web_tab.py", "web_page.py"]),
+    ("Other programs in tabs", [
+        "app_tab.py", "app_windows.py", "websites.py"]),
     ("Window and look", [
         "gui_chrome.py", "address_bar.py", "theme.py", "shell_icons.py"]),
     ("Small helpers", [
@@ -29,7 +29,7 @@ GROUPS = [
     ("Tests", [
         "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
         "tests/test_linux.py", "tests/test_clipboard.py", "tests/test_drag.py",
-        "tests/test_web.py", "tests/test_apps.py", "tests/other_program.ps1"]),
+        "tests/test_apps.py", "tests/other_program.ps1"]),
 ]
 LANGUAGES = {".py": "python", ".c": "c", ".rc": "c", ".manifest": "xml", ".ps1": "powershell",
              ".sh": "bash"}

@@ -656,7 +656,7 @@ class UnixCommands:
         _, args = parse(rest)
         for path in self.expand("open", args or ["."]):
             try:
-                os.startfile(path)              # its Windows app; folders -> Explorer
+                self.app.open_file(path)        # its Windows app; folders -> Explorer
             except OSError as err:
                 self.fail(f"open: {self.shown(path)}: {err.strerror or err}")
 

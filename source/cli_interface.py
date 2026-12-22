@@ -7,7 +7,7 @@ Built-in commands (handled here, so they can talk to the GUI):
                  in a tab in the file list and turn yellow in its list
     find <name>  search this folder and the ones inside it, e.g.  find *.pdf
                  (results open in a tab in the file list)
-    web <site>   open a website in a tab under the file list, e.g.
+    web <site>   open a website in your browser, in a tab under the file list, e.g.
                  web cyberchef   web example.com   web what is rot13
     app <name>   put the window of a program in a tab under the file list, e.g.
                  app chrome   app vscode   app notepad   (again: another window)
@@ -92,7 +92,7 @@ from revert import RevertCommands
 from running import Running
 from theme import px
 from unix_commands import UNIX_COMMANDS, UnixCommands
-from web_tab import SITES, to_url
+from websites import SITES, to_url
 
 MAX_PROMPT = 40                   # longer folder paths are shortened in the prompt
 MAX_WRAP = 20_000                 # files with a longer line than this don't wrap
@@ -1551,9 +1551,10 @@ class TerminalPane(UnixCommands, RevertCommands):
         if not rest:
             self.write(f"usage: web <address, words to search, or {' / '.join(SITES)}>\n", "error")
             return
-        problem = self.app.open_web(to_url(rest))
-        if problem:
-            self.write(f"web: {problem}\n", "error")
+        try:
+            self.app.open_web(to_url(rest))
+        except OSError as err:
+            self.write(f"web: {err.strerror or err}\n", "error")
 
     def mark_doomed(self, paths):
         """Paint the rows about to be deleted red in the GUI: in the top

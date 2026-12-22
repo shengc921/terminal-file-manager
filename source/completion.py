@@ -13,7 +13,7 @@ from pathlib import Path
 
 import wsl_bridge
 from unix_commands import CORE_COMMANDS, UNIX_COMMANDS
-from web_tab import SITES
+from websites import SITES
 
 OURS = CORE_COMMANDS | UNIX_COMMANDS | {"linux"}
 BEFORE_A_COMMAND = {"linux", "sudo", "which"}        # a command comes after these too

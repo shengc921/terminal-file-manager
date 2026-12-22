@@ -12,7 +12,7 @@
 | 侧边栏 | 文件列表          | 终端（标签）   |
 |        |-------------------|                |
 |        | 标签：搜索结果、  |                |
-|        | 网页、Changes、   |                |
+|        | 程序、Changes、   |                |
 |        | Revert、回收站    |                |
 +--------------------------------------------+
 ```
@@ -36,7 +36,6 @@
 |---|---|---|
 | **Windows 11** | 必须 | 只在 Windows 11 上开发和测试，不能在 Linux 或 macOS 上运行。 |
 | **WSL 和一个 Linux** | 要用 Linux 终端才需要 | 见下面。没有的话，project8 会用自己的简单终端。 |
-| **Edge WebView2** | 要看网页才需要 | Windows 11 自带 |
 
 `project8.exe` 自带 Python。只有想直接运行或修改源代码，才要自己装 Python，见[给开发者](#给开发者)。
 
@@ -115,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File files\install.ps1
 | 按名字找文件（包括子文件夹） | 在搜索框输入一部分名字，按回车 |
 | 找文件里面的文字 | `grep -r flag .` |
 | 看大小、类型、日期 | 选中文件，点 **Details** |
-| 用 Windows 的程序打开 | 双击，或点 **Open** |
+| 用 Windows 的程序打开 | 双击，或点 **Open**，会放进标签，见[第 10 部分](#10-在窗口里放程序和网页) |
 | 用 File Explorer 打开这个文件夹 | **...** → **Open in Explorer** |
 
 搜索结果会开成左下角的标签。右键一个结果 → **Reveal in folder**，跳到它所在的文件夹。
@@ -152,7 +151,7 @@ python3 @
 **用拖的**，按住一个文件或文件夹的图标或名字：
 
 - **拖到文件夹上：** 移动过去。那个文件夹会变绿，终端里看得到 `mv`。可以是列表里的文件夹、侧栏的文件夹，或地址栏的一段（把东西移到上一层）。
-- **拖出去：** 放到其他程序或网页标签上，对方得到一份复制。
+- **拖出去：** 放到其他程序上，包括标签里的程序，对方得到一份复制。
 - **拖进来：** 把其他程序的文件放到文件列表上，会复制到当前文件夹，终端里看得到 `cp`。
 
 拖的时候按 Esc 取消。移动了可以用 `revert` 恢复。很多个文件就用剪切或复制，再粘贴。
@@ -227,28 +226,29 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 
 ### 10. 在窗口里放程序和网页
 
-**程序：Chrome、VS Code、记事本、Claude……** 点左下角的 **+**，选一个已经打开的窗口，或者启动一个程序。也可以输入命令：
+文件列表下面的区域可以放其他程序的窗口：Chrome、VS Code、记事本、Claude……一个标签就是一个窗口。有四种方法放进去：
 
-| 输入 | 结果 |
+| 操作 | 结果 |
 |---|---|
-| `app chrome` | 把一个打开着的 Chrome 窗口放进标签。没有就启动 Chrome |
-| 再输入一次 `app chrome` | 下一个 Chrome 窗口有自己的标签 |
-| `app vscode`、`app notepad`、`app claude` | 开始菜单里的程序都可以，只写一部分名字也行 |
+| 双击文件，或点 **Open** | 用 Windows 的程序打开，窗口会进到标签里 |
+| 按住一个窗口的标题栏，拖到这个区域 | 松手后就有自己的标签 |
+| 左下角的 **+** | 选一个已经打开的窗口，或者启动一个程序 |
+| `app chrome`、`app vscode`、`app notepad` | 放入这个程序打开着的窗口，没有就启动。再输入一次是下一个窗口 |
 
-- 一个标签就是一个窗口，窗口会跟着标签移动、改变大小。
+- 窗口会跟着标签移动、改变大小。
 - **拿出来：** 按住它的标题栏拖走、把它最大化，或点标签的 **×**。程序不会关闭，要按它自己的 × 才会关。
 - 可以把文件列表里的文件拖进程序里，例如拖进 VS Code。
 - 双箭头可以把标签放大，盖住文件列表。程序缩不到那么小时，会自动放大。
 
-**网页**
+**网页** 会在你自己的浏览器里开一个新窗口，也放进标签：
 
-| 输入 | 会打开 |
+| 输入 | 打开 |
 |---|---|
 | `web cyberchef` | CyberChef |
 | `web example.com` | 那个网址 |
 | `web what is rot13` | Google 搜索 |
 
-**+** > **Web page** 会打开 Google。地址旁边的双箭头可以把网页放大。网页里用普通的 Ctrl+C 复制，粘贴到终端用 Ctrl+Shift+V。
+因为是你自己的浏览器，账号和平时一样都登录着。project8 不保存 cookies、密码和浏览记录。
 
 ### 11. 试看自己做的网站
 
@@ -287,7 +287,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `revert 5`、`revert 5-10`、`revert` | 撤销一步、几步，或从全部步骤里选 |
 | `trash`、`trash 词` | 打开回收站，或只显示名字里有那个词的 |
 | `restore 名字`、`restore 2026-12-20` | 还原一个文件，或一整天 |
-| `web 网址` | 打开网页 |
+| `web 网址` | 用你的浏览器打开网页，放进标签 |
 | `app 名字` | 把程序的窗口放进标签 |
 
 在 Linux 里，其他命令都是原本的。project8 终端有自己的版本：
@@ -376,12 +376,11 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `ports.py` | 检查命令有没有打开端口（是不是服务器） |
 | `wsl_bridge.py` | 判断命令该在 Windows 还是 WSL 运行 |
 | `app_tab.py` `app_windows.py` | 放其他程序窗口的标签 / 查找和移动这些窗口 |
-| `web_tab.py` `web_page.py` | 网页标签的界面 / 调用 WebView2 |
-| `WebView2Loader.dll` | 微软官方的 WebView2 启动文件，来自他们的 NuGet 包，附有许可证 |
+| `websites.py` | `web` 命令：打开你的浏览器 |
 | `file_clipboard.py` `file_drag.py` | Windows 剪贴板上的文件 / 和其他程序互相拖文件 |
 | `move_drag.py` | 把文件拖到文件夹上 |
 | `completion.py` | 按 Tab 时补全命令 |
-| `com.py` | 调用 Windows 的 COM 对象，网页和拖放都用它 |
+| `com.py` | 调用 Windows 的 COM 对象，拖放要用 |
 | `build` | 生成 `project8.exe`：`launcher.c` 是程序本身，`build.py` 把全部东西放在一起，`one_file.py` 生成 `project8-source.md` |
 | `tests` | 自动测试 |
 | `theme.py` | 颜色、字体、图标、圆角控件 |
@@ -416,12 +415,11 @@ python -m unittest discover tests
 
 最后显示 `OK` 就是全部正常。它会打开一个 project8 窗口自己操作，它也会移动鼠标，这时不要用鼠标、键盘和剪贴板。只跑一部分可以加 `-p`，例如 `python -m unittest discover tests -p test_linux.py`。
 
-测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes` 和 `revert`、剪贴板、拖放、网页标签、标签里的程序。
+测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes` 和 `revert`、剪贴板、拖放、标签里的程序。
 
 ### 想调整的话
 
-
-- 常用网站：`web_tab.py` 的 `SITES`
+- 常用网站：`websites.py` 的 `SITES`
 - 多久移到自己的标签：`cli_interface.py` 的 `OWN_TAB_SECONDS`
 - 提示符里路径多长才缩短：`cli_interface.py` 的 `MAX_PROMPT`
 - 颜色、文件列表的高度（`TOP_SHARE`）：`theme.py` 开头

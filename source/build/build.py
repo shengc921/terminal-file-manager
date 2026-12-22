@@ -37,7 +37,7 @@ PACK = PROJECT / "dist" / "project8-app"
 PYTHON = Path(sys.base_prefix)
 VERSION = f"python{sys.version_info.major}{sys.version_info.minor}"
 
-APP = ["*.py", "linux_start.sh", "project8.ico", "WebView2Loader.dll"]
+APP = ["*.py", "linux_start.sh", "project8.ico"]
 NOT_NEEDED = {"test", "idlelib", "ensurepip", "turtledemo", "site-packages", "venv",
               "__pycache__", "lib2to3", "pydoc_data"}
 LIBRARIES = ["_bz2", "_ctypes", "_decimal", "_elementtree", "_lzma", "_queue", "_socket",
@@ -111,7 +111,6 @@ def copy_licenses():
     target = FILES / "licenses"
     target.mkdir()
     shutil.copy2(PYTHON / "LICENSE.txt", target / "Python.txt")
-    shutil.copy2(PROJECT / "WebView2Loader.LICENSE.txt", target / "WebView2Loader.txt")
     packages = Path(sysconfig.get_path("purelib"))
     for path in packages.glob("pillow-*.dist-info/**/LICENSE*"):
         if path.is_file():

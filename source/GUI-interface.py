@@ -2,7 +2,6 @@ import ctypes
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
-import os
 import sys
 import time
 
@@ -22,7 +21,6 @@ from file_drag import DropTarget, drag_out
 from gui_chrome import ExplorerChrome, standard_folder
 from move_drag import MoveDrag
 from theme import px
-from web_tab import SITES, WebTab
 
 
 class FileExplorerApp(ExplorerChrome, AppTabs):
@@ -51,7 +49,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         #   | sidebar | file list   | terminal tabs   |
         #   |         |-------------|-----------------|
         #   |         | results,    | output, cat, vi |
-        #   |         | websites    |                 |
+        #   |         | programs    |                 |
         #   +-----------------------------------------+
         screen_w, screen_h = root.winfo_screenwidth(), root.winfo_screenheight()
         root.geometry(f"{screen_w * 4 // 5}x{screen_h * 4 // 5}+{screen_w // 10}+{screen_h // 12}")
@@ -107,9 +105,11 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.update_toolbar())
         self.tree.bind("<Button-3>", self.on_tree_right_click) # pin to sidebar
 
+        self.results_frame = results_frame
         self.build_results(results_frame)
-        for widget_class in ("Text", "Entry", "Treeview", "Label", "Button", "Frame"):
-            root.bind_class(widget_class, "<ButtonRelease-1>", self.take_keyboard, add="+")
+        self.dragged = None          # (window of another program, its place) while the mouse is down
+        self.drop_hint = False
+        self.watch_dragging()
 
         self.tree.focus_set()
 
@@ -119,12 +119,6 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         # Files can be dropped on the list from other programs
         self.drop_target = DropTarget(top_frame.winfo_id())
         self.check_drops()
-
-    def take_keyboard(self, _event):
-        """After typing in a web page, a click elsewhere must bring the keys
-        back: Windows gave them to Edge, and Tk doesn't ask for them itself."""
-        if self.result_tabs and self.focused() is None:
-            self.root.focus_lastfor().focus_force()
 
     @staticmethod
     def split(parent, orient, colour, share=None):
@@ -288,7 +282,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
     # ------------------------------------------------------------------
 
     def build_results(self, frame):
-        # list of dicts: title, frame, button, tree (None for a web page or a program)
+        # list of dicts: title, frame, button, tree (None for a program)
         self.result_tabs = []
         self.active_result = None
 
@@ -312,8 +306,8 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         self.result_body.pack(fill="both", expand=True)
         self.result_placeholder = tk.Label(
             self.result_body,
-            text="Put a program here with the + button:  Chrome, VS Code, Notepad ...\n"
-                 "or type  app notepad     (websites:  web cyberchef)",
+            text="Drag any window here by its title bar, or use the + button\n"
+                 "Files you open and websites (web cyberchef) come here too",
             bg=theme.LIST, fg=theme.FAINT, font=theme.UI,
         )
         self.result_placeholder.pack(expand=True)
@@ -385,35 +379,17 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         self.tree.selection_set(())
         self.set_sel_source(self.tree)
 
-    def open_web(self, url):
-        """Open a website in a tab here. Returns an error message or None."""
-        def on_title(text):
-            tab["button"].set_text(text if len(text) <= 24 else text[:23] + "…")
-
-        try:
-            page = WebTab(self.result_body, url, on_title, self.open_web,
-                          self.toggle_web_size)
-        except ComError as err:
-            self.status_var.set(str(err))
-            return str(err)
-        tab = self.add_result_tab("Web page", page)
-        self.select_result_tab(tab)
-        return None
-
-    def open_start_page(self):
-        self.open_web(SITES["google"])
-
-    def toggle_web_size(self):
-        """Web pages and programs can cover the file list too, each tab by itself."""
+    def toggle_tall(self):
+        """Programs can cover the file list too, each tab by itself."""
         self.active_result["tall"] = not self.active_result["tall"]
         self.fit_results()
 
     def fit_results(self):
-        """Hide the file list while an expanded web page or program is being shown."""
+        """Hide the file list while a tall program is being shown."""
         tab = self.active_result
-        is_web = tab is not None and tab["tree"] is None
-        self.lists.paneconfigure(self.top_frame, hide=is_web and tab["tall"])
-        if is_web:
+        is_app = tab is not None and tab["tree"] is None
+        self.lists.paneconfigure(self.top_frame, hide=is_app and tab["tall"])
+        if is_app:
             tab["frame"].expand_button.set_icon(
                 *(("shrink", "Show the file list again") if tab["tall"]
                   else ("expand", "Full height")))
@@ -463,7 +439,10 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
             if self.terminal.is_free():
                 self.run_in_terminal(f"open {self.quoted([target])}")
             else:
-                os.startfile(target)
+                try:
+                    self.open_file(target)
+                except OSError as err:
+                    self.status_var.set(f"{target.name}: {err.strerror or err}")
 
     # ------------------------------------------------------------------
     # $sel

@@ -1,6 +1,6 @@
 # project8: all source code
 
-A file manager and terminal for Windows that share one folder. 45 files, 10,926 lines.
+A file manager and terminal for Windows that share one folder. 43 files, 10,803 lines.
 
 This file is for reading. The separate files are in the folder `source`.
 
@@ -8,8 +8,8 @@ This file is for reading. The separate files are in the folder `source`.
 
 **Start here**
 
-- `GUI-interface.py` (762 lines): The program itself: the window, the file list, and what connects the parts
-- `cli_interface.py` (1800 lines): A cmd-style terminal that shares its current folder with the GUI
+- `GUI-interface.py` (741 lines): The program itself: the window, the file list, and what connects the parts
+- `cli_interface.py` (1801 lines): A cmd-style terminal that shares its current folder with the GUI
 - `unix_commands.py` (692 lines): Linux-style commands for the project8 terminal, like the ones in WSL
 
 **Real terminal**
@@ -35,18 +35,17 @@ This file is for reading. The separate files are in the folder `source`.
 - `file_clipboard.py` (142 lines): Files on the Windows clipboard, shared with File Explorer and other programs
 - `file_drag.py` (139 lines): Drag files between project8 and other programs
 - `move_drag.py` (179 lines): Drag a file or folder onto another folder inside project8
-- `com.py` (71 lines): Talking to Windows' COM objects, used for web pages and for dragging files
+- `com.py` (71 lines): Talking to Windows' COM objects, used for dragging files
 
-**Programs and web pages in tabs**
+**Other programs in tabs**
 
-- `app_tab.py` (260 lines): A tab that holds the window of another program
-- `app_windows.py` (299 lines): The windows of other programs
-- `web_tab.py` (97 lines): A web tab for the results area
-- `web_page.py` (188 lines): A web page inside a Tk frame, using WebView2 (the Edge engine that is part of Windows 11)
+- `app_tab.py` (328 lines): A tab that holds the window of another program
+- `app_windows.py` (319 lines): The windows of other programs
+- `websites.py` (44 lines): The command web 
 
 **Window and look**
 
-- `gui_chrome.py` (730 lines): Explorer-style toolbar and sidebar for the project8 file list
+- `gui_chrome.py` (731 lines): Explorer-style toolbar and sidebar for the project8 file list
 - `address_bar.py` (128 lines): The address bar
 - `theme.py` (366 lines): The look of project8
 - `shell_icons.py` (123 lines): The icons and type names Windows itself uses
@@ -60,7 +59,7 @@ This file is for reading. The separate files are in the folder `source`.
 **Making project8.exe**
 
 - `build/launcher.c` (53 lines): The program project8.exe: loads Python and starts project8
-- `build/build.py` (144 lines): Makes project8.exe
+- `build/build.py` (143 lines): Makes project8.exe
 - `build/one_file.py` (80 lines): Puts all source code into one file to read or share
 - `build/project8.rc` (25 lines): Icon and version of project8.exe
 - `build/project8.manifest` (18 lines): Windows settings of project8.exe
@@ -68,14 +67,13 @@ This file is for reading. The separate files are in the folder `source`.
 
 **Tests**
 
-- `tests/helper.py` (195 lines): What the tests share
+- `tests/helper.py` (193 lines): What the tests share
 - `tests/test_screen.py` (52 lines): screen.py
 - `tests/test_terminal.py` (169 lines): The project8 terminal
 - `tests/test_linux.py` (72 lines): The Linux tab
 - `tests/test_clipboard.py` (160 lines): Copy and paste files between project8 and Windows
 - `tests/test_drag.py` (244 lines): Dragging files onto folders, and between project8 and another program
-- `tests/test_web.py` (65 lines): Web tabs, with a small web server on this computer instead of the internet
-- `tests/test_apps.py` (160 lines): Windows of other programs in a tab
+- `tests/test_apps.py` (277 lines): Windows of other programs in a tab
 - `tests/other_program.ps1` (24 lines): A second program for the clipboard and drag tests
 
 ## Start here
@@ -87,7 +85,6 @@ import ctypes
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
-import os
 import sys
 import time
 
@@ -107,7 +104,6 @@ from file_drag import DropTarget, drag_out
 from gui_chrome import ExplorerChrome, standard_folder
 from move_drag import MoveDrag
 from theme import px
-from web_tab import SITES, WebTab
 
 
 class FileExplorerApp(ExplorerChrome, AppTabs):
@@ -136,7 +132,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         #   | sidebar | file list   | terminal tabs   |
         #   |         |-------------|-----------------|
         #   |         | results,    | output, cat, vi |
-        #   |         | websites    |                 |
+        #   |         | programs    |                 |
         #   +-----------------------------------------+
         screen_w, screen_h = root.winfo_screenwidth(), root.winfo_screenheight()
         root.geometry(f"{screen_w * 4 // 5}x{screen_h * 4 // 5}+{screen_w // 10}+{screen_h // 12}")
@@ -192,9 +188,11 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.update_toolbar())
         self.tree.bind("<Button-3>", self.on_tree_right_click) # pin to sidebar
 
+        self.results_frame = results_frame
         self.build_results(results_frame)
-        for widget_class in ("Text", "Entry", "Treeview", "Label", "Button", "Frame"):
-            root.bind_class(widget_class, "<ButtonRelease-1>", self.take_keyboard, add="+")
+        self.dragged = None          # (window of another program, its place) while the mouse is down
+        self.drop_hint = False
+        self.watch_dragging()
 
         self.tree.focus_set()
 
@@ -204,12 +202,6 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         # Files can be dropped on the list from other programs
         self.drop_target = DropTarget(top_frame.winfo_id())
         self.check_drops()
-
-    def take_keyboard(self, _event):
-        """After typing in a web page, a click elsewhere must bring the keys
-        back: Windows gave them to Edge, and Tk doesn't ask for them itself."""
-        if self.result_tabs and self.focused() is None:
-            self.root.focus_lastfor().focus_force()
 
     @staticmethod
     def split(parent, orient, colour, share=None):
@@ -373,7 +365,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
     # ------------------------------------------------------------------
 
     def build_results(self, frame):
-        # list of dicts: title, frame, button, tree (None for a web page or a program)
+        # list of dicts: title, frame, button, tree (None for a program)
         self.result_tabs = []
         self.active_result = None
 
@@ -397,8 +389,8 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         self.result_body.pack(fill="both", expand=True)
         self.result_placeholder = tk.Label(
             self.result_body,
-            text="Put a program here with the + button:  Chrome, VS Code, Notepad ...\n"
-                 "or type  app notepad     (websites:  web cyberchef)",
+            text="Drag any window here by its title bar, or use the + button\n"
+                 "Files you open and websites (web cyberchef) come here too",
             bg=theme.LIST, fg=theme.FAINT, font=theme.UI,
         )
         self.result_placeholder.pack(expand=True)
@@ -470,35 +462,17 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         self.tree.selection_set(())
         self.set_sel_source(self.tree)
 
-    def open_web(self, url):
-        """Open a website in a tab here. Returns an error message or None."""
-        def on_title(text):
-            tab["button"].set_text(text if len(text) <= 24 else text[:23] + "…")
-
-        try:
-            page = WebTab(self.result_body, url, on_title, self.open_web,
-                          self.toggle_web_size)
-        except ComError as err:
-            self.status_var.set(str(err))
-            return str(err)
-        tab = self.add_result_tab("Web page", page)
-        self.select_result_tab(tab)
-        return None
-
-    def open_start_page(self):
-        self.open_web(SITES["google"])
-
-    def toggle_web_size(self):
-        """Web pages and programs can cover the file list too, each tab by itself."""
+    def toggle_tall(self):
+        """Programs can cover the file list too, each tab by itself."""
         self.active_result["tall"] = not self.active_result["tall"]
         self.fit_results()
 
     def fit_results(self):
-        """Hide the file list while an expanded web page or program is being shown."""
+        """Hide the file list while a tall program is being shown."""
         tab = self.active_result
-        is_web = tab is not None and tab["tree"] is None
-        self.lists.paneconfigure(self.top_frame, hide=is_web and tab["tall"])
-        if is_web:
+        is_app = tab is not None and tab["tree"] is None
+        self.lists.paneconfigure(self.top_frame, hide=is_app and tab["tall"])
+        if is_app:
             tab["frame"].expand_button.set_icon(
                 *(("shrink", "Show the file list again") if tab["tall"]
                   else ("expand", "Full height")))
@@ -548,7 +522,10 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
             if self.terminal.is_free():
                 self.run_in_terminal(f"open {self.quoted([target])}")
             else:
-                os.startfile(target)
+                try:
+                    self.open_file(target)
+                except OSError as err:
+                    self.status_var.set(f"{target.name}: {err.strerror or err}")
 
     # ------------------------------------------------------------------
     # $sel
@@ -859,7 +836,7 @@ Built-in commands (handled here, so they can talk to the GUI):
                  in a tab in the file list and turn yellow in its list
     find <name>  search this folder and the ones inside it, e.g.  find *.pdf
                  (results open in a tab in the file list)
-    web <site>   open a website in a tab under the file list, e.g.
+    web <site>   open a website in your browser, in a tab under the file list, e.g.
                  web cyberchef   web example.com   web what is rot13
     app <name>   put the window of a program in a tab under the file list, e.g.
                  app chrome   app vscode   app notepad   (again: another window)
@@ -944,7 +921,7 @@ from revert import RevertCommands
 from running import Running
 from theme import px
 from unix_commands import UNIX_COMMANDS, UnixCommands
-from web_tab import SITES, to_url
+from websites import SITES, to_url
 
 MAX_PROMPT = 40                   # longer folder paths are shortened in the prompt
 MAX_WRAP = 20_000                 # files with a longer line than this don't wrap
@@ -2403,9 +2380,10 @@ class TerminalPane(UnixCommands, RevertCommands):
         if not rest:
             self.write(f"usage: web <address, words to search, or {' / '.join(SITES)}>\n", "error")
             return
-        problem = self.app.open_web(to_url(rest))
-        if problem:
-            self.write(f"web: {problem}\n", "error")
+        try:
+            self.app.open_web(to_url(rest))
+        except OSError as err:
+            self.write(f"web: {err.strerror or err}\n", "error")
 
     def mark_doomed(self, paths):
         """Paint the rows about to be deleted red in the GUI: in the top
@@ -3313,7 +3291,7 @@ class UnixCommands:
         _, args = parse(rest)
         for path in self.expand("open", args or ["."]):
             try:
-                os.startfile(path)              # its Windows app; folders -> Explorer
+                self.app.open_file(path)        # its Windows app; folders -> Explorer
             except OSError as err:
                 self.fail(f"open: {self.shown(path)}: {err.strerror or err}")
 
@@ -5334,7 +5312,7 @@ from pathlib import Path
 
 import wsl_bridge
 from unix_commands import CORE_COMMANDS, UNIX_COMMANDS
-from web_tab import SITES
+from websites import SITES
 
 OURS = CORE_COMMANDS | UNIX_COMMANDS | {"linux"}
 BEFORE_A_COMMAND = {"linux", "sudo", "which"}        # a command comes after these too
@@ -7033,7 +7011,7 @@ class MoveDrag:
 ### com.py
 
 `````python
-"""Talking to Windows' COM objects, used for web pages and for dragging files.
+"""Talking to Windows' COM objects, used for dragging files.
 
 You don't call the functions of a COM object by name, you call "function number
 5 of this object". call() does that. ComObject is the other way round: an object
@@ -7106,7 +7084,7 @@ class ComObject:
         self.pointer = POINTER(ctypes.addressof(self.object))
 `````
 
-## Programs and web pages in tabs
+## Other programs in tabs
 
 ### app_tab.py
 
@@ -7116,15 +7094,18 @@ class ComObject:
 One tab is one window, and a program can have several. The window follows the
 tab: it moves and resizes with it and goes behind project8 when another tab is
 shown. Drag it away by its title bar, or close the tab, and it is on its own
-again. project8 never closes it."""
+again; drag any window onto the area and it gets a tab. project8 never closes it."""
 
+import os
 import time
 import tkinter as tk
 
 import app_windows
 import theme
+import websites
 from app_windows import START_MENU, AppWindow
 from theme import px
+from websites import SITES
 
 SHORT_NAMES = {"vscode": "visual studio code", "code": "visual studio code",
                "google": "google chrome", "chrome": "google chrome",
@@ -7132,6 +7113,7 @@ SHORT_NAMES = {"vscode": "visual studio code", "code": "visual studio code",
 OFFERED = ["Google Chrome", "Visual Studio Code", "Notepad", "Claude"]   # in the + menu
 CHECK = 60                      # milliseconds between looks at the window
 DRAGGED = 30                    # pixels; a window further away was dragged out
+TITLE_BAR = 60                  # pixels; a window is dragged by this part of it
 SWAP_SECONDS = 1                # for a program to replace its window by another
 START_SECONDS = 30              # for a program to show its window
 
@@ -7259,11 +7241,17 @@ class AppTab(tk.Frame):
                 self.arrived = place
                 if place[2] > self.target[2] + 2 or place[3] > self.target[3] + 2:
                     self.on_tight()
-        elif self.arrived and (away > DRAGGED or maximised):
+        elif self.arrived and (maximised or away > DRAGGED and not self.holds(place)):
             self.window.before = None                # it stays where you put it
             self.on_gone(f"{self.name} is on its own again")
         elif self.arrived or waited > 1:
             self.follow(again=True)
+
+    def holds(self, place):
+        """Is the title bar still over the tab? Then it wasn't meant to leave."""
+        x, y = place[0] + place[2] // 2, place[1] + px(10)
+        left, top, width, height = self.target
+        return left <= x < left + width and top <= y < top + height
 
     def let_go(self):
         """The tab is being closed: the window goes back to where it was."""
@@ -7280,7 +7268,7 @@ class AppTabs:
     def app_menu(self, menu):
         """Fill the + menu: a web page, the open windows, and programs to start."""
         menu.delete(0, "end")
-        menu.add_command(label="Web page", command=self.open_start_page)
+        menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
         menu.add_separator()
         for window in self.free_windows()[:12]:
             name, title = window.program, window.title
@@ -7321,30 +7309,88 @@ class AppTabs:
 
     def start_app(self, name):
         """Start a program and put its new window in a tab."""
-        before = app_windows.open_windows()
+        def is_it(window, is_new):
+            program = window.program.lower()
+            return is_new and (program in name.lower() or name.lower() in program
+                               or name.lower() in window.title.lower())
         try:
-            START_MENU.start(name)
+            self.catch_window(name, lambda: START_MENU.start(name), is_it)
         except OSError as err:
             self.status_var.set(f"{name} did not start: {err.strerror}")
-            return
-        self.status_var.set(f"Starting {name} ...")
-        self.wait_for_window(name, before, None, time.monotonic() + START_SECONDS)
 
-    def wait_for_window(self, name, before, last, end):
-        """A new window counts when it is there twice: not a short welcome picture."""
-        def belongs(window):
-            program = window.program.lower()
-            return (program in name.lower() or name.lower() in program
-                    or name.lower() in window.title.lower())
+    def open_file(self, path):
+        """Open a file in its Windows app, in a tab here. Raises OSError."""
+        name = path.stem.lower()
 
-        new = next((window for window in self.free_windows()
-                    if window not in before and belongs(window)), None)
-        if new is not None and new == last:
-            self.hold_window(new)
+        def is_it(window, is_new):
+            named = bool(name) and name in window.title.lower()
+            in_use = app_windows.active_window() == window.handle
+            # VS Code and others show it in the window they already have
+            return named or in_use if is_new else named and in_use
+
+        self.catch_window(path.name, lambda: os.startfile(path), is_it)
+
+    def open_web(self, url):
+        """Open a page in your browser, in a tab here. Raises OSError."""
+        program = app_windows.description(websites.browser())
+        self.catch_window(program, lambda: websites.open_in_browser(url),
+                          lambda window, is_new: is_new and window.program == program)
+
+    def catch_window(self, name, start, is_it):
+        """Call start() and put the window that comes of it in a tab.
+        is_it(window, is_new) says whether that is the one."""
+        before = app_windows.open_windows()
+        start()
+        self.status_var.set(f"Opening {name} ...")
+        self.wait_for_window(name, before, is_it, None, time.monotonic() + START_SECONDS)
+
+    def wait_for_window(self, name, before, is_it, last, end):
+        """A window counts when it is there twice: not a short welcome picture."""
+        found = next((window for window in self.free_windows()
+                      if is_it(window, window not in before)), None)
+        if found is not None and found == last:
+            self.hold_window(found)
         elif time.monotonic() < end:
-            self.root.after(400, self.wait_for_window, name, before, new, end)
-        else:
-            self.status_var.set(f"{name} opened no new window. Pick it from the + menu")
+            self.root.after(300, self.wait_for_window, name, before, is_it, found, end)
+        elif self.status_var.get() == f"Opening {name} ...":
+            self.status_var.set("")
+
+    def watch_dragging(self):
+        """A window of another program, dragged by its title bar and let go over
+        the area under the file list, gets a tab."""
+        self.root.after(CHECK, self.watch_dragging)
+        if app_windows.mouse_is_down():
+            window = AppWindow(app_windows.active_window())
+            if self.dragged is None or self.dragged[0] != window:
+                self.dragged = window, window.place()
+                self.drop_hint = False
+            over = self.is_dropped_here(*self.dragged)
+            if over != self.drop_hint:
+                self.drop_hint = over
+                self.status_var.set("Let go to put it in a tab" if over else "")
+        elif self.dragged is not None:
+            (window, start), self.dragged = self.dragged, None
+            if self.is_dropped_here(window, start):
+                self.hold_window(window)
+
+    def is_dropped_here(self, window, start):
+        x, y = app_windows.mouse_place()
+        area = self.results_frame
+        left, top = area.winfo_rootx(), area.winfo_rooty()
+        if not (left <= x < left + area.winfo_width() and top <= y < top + area.winfo_height()):
+            return False
+        now = window.place()
+        moved = [a != b for a, b in zip(now, start)]
+        if not (moved[0] or moved[1]) or not 0 <= y - now[1] < TITLE_BAR:
+            return False
+        # Its other side moved too? Otherwise it was only made larger or smaller
+        if now[0] + now[2] == start[0] + start[2] and now[1] + now[3] == start[1] + start[3]:
+            return False
+        free = self.free_windows()
+        held = [tab["frame"].window for tab in self.result_tabs
+                if isinstance(tab["frame"], AppTab)]
+        main = int(self.root.wm_frame(), 16)
+        return window in free and app_windows.first_behind(window, x, y, held) == main
 
     def hold_window(self, window):
         """Put an open window in a new tab."""
@@ -7357,13 +7403,13 @@ class AppTabs:
 
         def on_tight():
             if not tab["tall"] and tab is self.active_result:
-                self.toggle_web_size()
+                self.toggle_tall()
             else:
                 self.status_var.set(f"{frame.name} doesn't get smaller. Drag the dividers")
 
         try:
             frame = AppTab(self.result_body, window, on_title,
-                           lambda: self.select_result_tab(tab), on_gone, self.toggle_web_size,
+                           lambda: self.select_result_tab(tab), on_gone, self.toggle_tall,
                            on_tight)
         except PermissionError as err:
             self.status_var.set(str(err))
@@ -7398,7 +7444,7 @@ dwmapi = ctypes.WinDLL("dwmapi")
 STYLE, EXTRA_STYLE = -16, -20                # GetWindowLong
 CAN_RESIZE = 0x40000
 NOT_FOR_USERS = 0x80 | 0x20 | 0x08000000     # tool window, clicks go through, never active
-ABOVE, OWNER = 3, 4                          # GetWindow
+BELOW, ABOVE, OWNER = 2, 3, 4                # GetWindow
 ROOT_OWNER = 3                               # GetAncestor
 VISIBLE_FRAME, CLOAKED = 9, 14               # DwmGetWindowAttribute
 NO_SIZE, NO_MOVE, NO_ORDER, NO_ACTIVATE, ASYNC = 0x1, 0x2, 0x4, 0x10, 0x4000
@@ -7435,6 +7481,7 @@ for function, result, *arguments in (
         (user32.ShowWindowAsync, wintypes.BOOL, wintypes.HWND, ctypes.c_int),
         (user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, ctypes.c_int,
          ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT),
+        (user32.GetCursorPos, wintypes.BOOL, ctypes.POINTER(wintypes.POINT)),
         (user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int),
         (dwmapi.DwmGetWindowAttribute, ctypes.c_long, wintypes.HWND, wintypes.DWORD,
          ctypes.c_void_p, wintypes.DWORD),
@@ -7476,7 +7523,7 @@ class AppWindow:
     def program(self):
         """The name of its program, such as Google Chrome."""
         path = _program_path(self.process)
-        return _description(path) if path else self.title
+        return description(path) if path else self.title
 
     def exists(self):
         return bool(user32.IsWindowVisible(self.handle))
@@ -7587,6 +7634,25 @@ def active_window():
     return user32.GetAncestor(user32.GetForegroundWindow(), ROOT_OWNER)
 
 
+def mouse_place():
+    point = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(point))
+    return point.x, point.y
+
+
+def first_behind(window, x, y, skip):
+    """The window you see at this point if window and those in skip weren't there."""
+    handle = user32.GetWindow(window.handle, BELOW)
+    while handle:
+        behind = AppWindow(handle)
+        if behind.exists() and not _is_cloaked(handle) and behind not in skip:
+            left, top, width, height = behind.place()
+            if left <= x < left + width and top <= y < top + height:
+                return handle
+        handle = user32.GetWindow(handle, BELOW)
+    return None
+
+
 def mouse_is_down():
     return user32.GetAsyncKeyState(1) < 0 or user32.GetAsyncKeyState(2) < 0
 
@@ -7611,7 +7677,7 @@ def _program_path(process):
 DESCRIPTIONS = {}                    # path of a program -> what it calls itself
 
 
-def _description(path):
+def description(path):
     """Code.exe -> Visual Studio Code"""
     if path not in DESCRIPTIONS:
         DESCRIPTIONS[path] = _read_description(path) or Path(path).stem
@@ -7677,34 +7743,29 @@ class StartMenu:
 START_MENU = StartMenu()
 `````
 
-### web_tab.py
+### websites.py
 
 `````python
-"""A web tab for the results area: back, reload and an address bar, with the
-page underneath. The page itself is drawn by web_page.py."""
+"""The command  web . Pages open in your own browser, with the accounts and
+bookmarks you have there. project8 keeps nothing about them; it only puts the
+browser's window in a tab (app_tab.py)."""
 
-import tkinter as tk
-from tkinter import ttk
+import ctypes
+import subprocess
+from ctypes import wintypes
 from urllib.parse import quote_plus
-
-import theme
-from theme import px
-from web_page import WebPage
 
 # Short names:  web cyberchef
 SITES = {
     "google": "https://www.google.com/",
     "cyberchef": "https://gchq.github.io/CyberChef/",
 }
-BLANK = "about:blank"
-ZOOM = 0.8              # the area is small, so fit more in (Ctrl+scroll changes it)
+PROGRAM_OF = 2                       # AssocQueryString: which .exe opens this
 
 
 def to_url(text):
     """What was typed -> an address: a short name, a web address, or a search."""
     text = text.strip()
-    if not text:
-        return BLANK
     if text.lower() in SITES:
         return SITES[text.lower()]
     if text.lower().startswith(("http://", "https://")):
@@ -7717,259 +7778,18 @@ def to_url(text):
     return "https://www.google.com/search?q=" + quote_plus(text)
 
 
-class WebTab(tk.Frame):
-    def __init__(self, parent, url, on_title, on_open, on_expand):
-        """on_title(text) when the page's title changes, on_open(url) when a
-        link wants a new tab, on_expand() for the full height button. Raises ComError if Edge can't start."""
-        super().__init__(parent, bg=theme.LIST)
-        self.on_title = on_title
-        self.on_open = on_open
-        self.typing = False          # don't replace the address while it is edited
-
-        bar = tk.Frame(self, bg=theme.BAR, padx=px(6), pady=px(3))
-        bar.pack(fill="x")
-        theme.IconButton(bar, "back", "Back", lambda: self.page.back()).pack(side="left")
-        theme.IconButton(bar, "reload", "Reload", lambda: self.page.reload()).pack(side="left")
-        self.expand_button = theme.IconButton(bar, "expand", "Full height", on_expand)
-        self.expand_button.pack(side="right")
-        field = ttk.Frame(bar, style="Field.TFrame", padding=(px(8), px(3)))
-        field.pack(side="left", fill="x", expand=True, padx=px(6))
-        self.address = tk.Entry(field, bg=theme.FIELD, fg=theme.TEXT, font=theme.UI_SMALL,
-                                insertbackground=theme.ACCENT, relief="flat", bd=0,
-                                highlightthickness=0)
-        self.address.pack(fill="x")
-        self.address.bind("<Return>", self.on_enter)
-        self.address.bind("<FocusIn>", lambda e: self.set_typing(True))
-        self.address.bind("<FocusOut>", lambda e: self.set_typing(False))
-
-        area = tk.Frame(self, bg=theme.LIST)
-        area.pack(fill="both", expand=True)
-        self.page = WebPage(area, url, ZOOM)
-        self.bind("<Map>", lambda e: self.page.show(True))
-        self.bind("<Unmap>", lambda e: self.page.show(False))
-        area.bind("<Destroy>", lambda e: self.page.close())
-        self.show_address()
-        self.check()
-
-    def set_typing(self, typing):
-        self.typing = typing
-
-    def on_enter(self, _event):
-        self.typing = False
-        self.page.go(to_url(self.address.get()))
-        self.page.focus()
-
-    def show_address(self):
-        url = self.page.address()
-        url = "" if url == BLANK else url
-        if not self.typing and url != self.address.get():
-            self.address.delete(0, "end")
-            self.address.insert(0, url)
-
-    def check(self):
-        for kind, text in self.page.check():
-            if kind == "title" and text != BLANK:
-                self.on_title(text)
-            elif kind == "open":
-                self.on_open(text)
-            elif kind == "error":
-                tk.Label(self, text=text, bg=theme.LIST, fg=theme.MUTED,
-                         font=theme.UI).place(relx=0.5, rely=0.5, anchor="center")
-        self.show_address()
-        self.after(150, self.check)
-`````
-
-### web_page.py
-
-`````python
-"""A web page inside a Tk frame, using WebView2 (the Edge engine that is part
-of Windows 11). Nothing has to be installed.
-
-WebView2Loader.dll is Microsoft's official way to start it. It comes from their
-NuGet package Microsoft.Web.WebView2 (version 1.0.4402.50) and finds the Edge
-engine by itself, also after Edge updates.
-
-WebView2 is a COM library (see com.py); the function numbers come from
-Microsoft's WebView2.h. WebView2 answers later by calling a Callback.
-Callbacks only note what happened in self.events; check() looks at them at a
-safe moment.
-"""
-
-import ctypes
-import os
-from ctypes import wintypes
-from pathlib import Path
-
-from com import ADD_REF, POINTER, ComError, ComObject, call, check_result, count, get_pointer
-
-DATA_FOLDER = Path(os.environ["LOCALAPPDATA"]) / "project8" / "web"    # cookies, cache
-LOADER = Path(__file__).with_name("WebView2Loader.dll")
-NOT_INSTALLED = ctypes.c_long(0x80070002).value          # "file not found": no Edge engine
-
-# Function numbers
-ENV_CREATE_CONTROLLER = 3
-CTRL_SHOW, CTRL_BOUNDS, CTRL_ZOOM, CTRL_FOCUS, CTRL_CLOSE, CTRL_GET_PAGE = 4, 6, 8, 12, 24, 25
-PAGE_GET_URL, PAGE_GO, PAGE_RELOAD, PAGE_BACK = 4, 5, 31, 40
-PAGE_ON_NEW_WINDOW, PAGE_ON_TITLE, PAGE_GET_TITLE = 44, 46, 48
-NEW_WINDOW_GET_URL, NEW_WINDOW_SET_HANDLED, NEW_WINDOW_WAS_CLICKED = 3, 6, 8
-
-# The kinds of callback: WebView2 asks each one for its ID before using it
-ON_EDGE_STARTED = "4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d"
-ON_VIEW_CREATED = "6c4819f3-c9b7-4260-8127-c9f5bde7f68c"
-ON_TITLE_CHANGED = "f5f2b923-953e-4042-9f95-f3a118e1afd4"
-ON_NEW_WINDOW = "d4c185fe-c81c-4989-97af-2d3fa7ab5651"
+def browser():
+    """The path of your default browser. Raises OSError if there is none."""
+    path, size = ctypes.create_unicode_buffer(1000), wintypes.DWORD(1000)
+    if ctypes.windll.shlwapi.AssocQueryStringW(0, PROGRAM_OF, "https", "open", path,
+                                               ctypes.byref(size)):
+        raise OSError(0, "no default browser found")
+    return path.value
 
 
-def get_text(obj, number):
-    value = get_pointer(obj, number)
-    text = ctypes.wstring_at(value) if value else ""
-    ctypes.windll.ole32.CoTaskMemFree(value)
-    return text
-
-
-class Callback(ComObject):
-    """A COM object with one function, which calls a Python function with the
-    two values WebView2 sends. Keep a reference to it while it is in use."""
-
-    def __init__(self, kind, function):
-        def invoke(_this, first, second):
-            function(first, second)
-            return 0
-
-        super().__init__(kind, [((POINTER, POINTER), invoke)])
-
-
-class WebPage:
-    _environment = None                   # shared by all pages (the Edge process)
-
-    def __init__(self, frame, url, zoom=1.0):
-        """Show url in frame. It appears once Edge has started (about 1 s)."""
-        self.frame = frame
-        self.url = url
-        self.zoom = zoom
-        self.controller = None            # the view: size, visible, zoom
-        self.page = None                  # the web page: address, back, title
-        self.events = []                  # ("title", text), ("open", url), ("error", text)
-        self.closed = False
-        self.callbacks = []
-        frame.bind("<Configure>", lambda e: self.fit())
-        self.window = wintypes.HWND(frame.winfo_id())
-        if WebPage._environment:
-            self._create_view()
-        else:
-            self._start_edge()
-
-    def _keep(self, kind, function):
-        callback = Callback(kind, function)
-        self.callbacks.append(callback)
-        return callback.pointer
-
-    # Starting up: Edge -> view -> page --------------------------------
-
-    def _start_edge(self):
-        try:
-            start = ctypes.WinDLL(str(LOADER)).CreateCoreWebView2EnvironmentWithOptions
-        except OSError as err:
-            raise ComError(f"Could not load {LOADER.name}: {err.strerror}") from err
-        ctypes.windll.ole32.CoInitializeEx(None, 2)
-        DATA_FOLDER.mkdir(parents=True, exist_ok=True)
-        # (folder of the engine: None = find it, our data, options, when it has started)
-        start.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, POINTER, POINTER)
-        start.restype = ctypes.c_long
-        result = start(None, str(DATA_FOLDER), None,
-                       self._keep(ON_EDGE_STARTED, self._edge_started))
-        if result == NOT_INSTALLED:
-            raise ComError("Microsoft Edge WebView2 isn't installed")
-        check_result(result)
-
-    def _edge_started(self, result, environment):
-        if not environment:
-            self.events.append(("error", f"Edge did not start ({(result or 0) & 0xFFFFFFFF:#x})"))
-            return
-        WebPage._environment = POINTER(environment)
-        count(environment, ADD_REF)                     # keep it after this callback
-        if not self.closed:
-            self._create_view()
-
-    def _create_view(self):
-        call(WebPage._environment, ENV_CREATE_CONTROLLER, self.window,
-             self._keep(ON_VIEW_CREATED, self._view_created))
-
-    def _view_created(self, result, controller):
-        if not controller:
-            self.events.append(("error", f"No web view ({(result or 0) & 0xFFFFFFFF:#x})"))
-            return
-        controller = POINTER(controller)
-        if self.closed:
-            call(controller, CTRL_CLOSE)
-            return
-        count(controller, ADD_REF)
-        self.controller = controller
-        self.page = get_pointer(controller, CTRL_GET_PAGE)
-        token = ctypes.pointer(ctypes.c_int64())
-        call(self.page, PAGE_ON_TITLE, self._keep(ON_TITLE_CHANGED, self._title_changed), token)
-        call(self.page, PAGE_ON_NEW_WINDOW, self._keep(ON_NEW_WINDOW, self._new_window), token)
-        call(controller, CTRL_ZOOM, ctypes.c_double(self.zoom))
-        call(self.page, PAGE_GO, ctypes.c_wchar_p(self.url))
-        self.events.append(("ready", ""))
-
-    def _title_changed(self, _page, _args):
-        self.events.append(("title", get_text(self.page, PAGE_GET_TITLE)))
-
-    def _new_window(self, _page, args):
-        """A link that wants its own window: report it, to open as a tab.
-        Windows the page opens by itself (pop-up ads) are dropped."""
-        clicked = ctypes.c_int()
-        call(POINTER(args), NEW_WINDOW_WAS_CLICKED, ctypes.pointer(clicked))
-        url = get_text(POINTER(args), NEW_WINDOW_GET_URL)
-        if clicked.value and url.startswith(("http://", "https://")):
-            self.events.append(("open", url))
-        call(POINTER(args), NEW_WINDOW_SET_HANDLED, ctypes.c_int(1))
-
-    # Used by the tab --------------------------------------------------
-
-    def check(self):
-        """What happened since the last check: a list of (kind, text)."""
-        events, self.events = self.events, []
-        if ("ready", "") in events:
-            self.fit()
-            self.show(self.frame.winfo_viewable())
-        return events
-
-    def fit(self):
-        if self.controller:
-            call(self.controller, CTRL_BOUNDS, wintypes.RECT(
-                0, 0, self.frame.winfo_width(), self.frame.winfo_height()))
-
-    def show(self, visible):
-        if self.controller:
-            call(self.controller, CTRL_SHOW, ctypes.c_int(bool(visible)))
-
-    def focus(self):
-        if self.controller:
-            call(self.controller, CTRL_FOCUS, ctypes.c_int(0))
-
-    def address(self):
-        return get_text(self.page, PAGE_GET_URL) if self.page else self.url
-
-    def go(self, url):
-        self.url = url
-        if self.page:
-            call(self.page, PAGE_GO, ctypes.c_wchar_p(url))
-
-    def back(self):
-        if self.page:
-            call(self.page, PAGE_BACK)
-
-    def reload(self):
-        if self.page:
-            call(self.page, PAGE_RELOAD)
-
-    def close(self):
-        self.closed = True
-        if self.controller:
-            call(self.controller, CTRL_CLOSE)
-            self.controller = self.page = None
+def open_in_browser(url):
+    """In a window of its own. Chrome, Edge, Firefox and Brave all know this option."""
+    subprocess.Popen([browser(), "--new-window", url])     # pylint: disable=consider-using-with
 `````
 
 ## Window and look
@@ -8017,6 +7837,7 @@ import shell_icons
 import theme
 from address_bar import AddressBar, SearchBox
 from theme import px
+from websites import SITES
 
 PINS_FILE = Path(os.environ["LOCALAPPDATA"], "project8", "pins.json")    # folders you pinned
 BAD_NAME_CHARS = set('\\/:*?"<>|')                  # Windows forbids these
@@ -8161,7 +7982,7 @@ class ExplorerChrome:
         new_menu.add_command(label="Text file", accelerator="touch", command=self.new_text_file)
         new_menu.add_separator()
         new_menu.add_command(label="Terminal", command=lambda: self.terminals.new_menu())
-        new_menu.add_command(label="Web page", command=self.open_start_page)
+        new_menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
         button(bar, "new", "New folder, file, terminal or web page",
                lambda: self.drop_down(new_menu, "new"), "New")
         gap()
@@ -9735,7 +9556,7 @@ PACK = PROJECT / "dist" / "project8-app"
 PYTHON = Path(sys.base_prefix)
 VERSION = f"python{sys.version_info.major}{sys.version_info.minor}"
 
-APP = ["*.py", "linux_start.sh", "project8.ico", "WebView2Loader.dll"]
+APP = ["*.py", "linux_start.sh", "project8.ico"]
 NOT_NEEDED = {"test", "idlelib", "ensurepip", "turtledemo", "site-packages", "venv",
               "__pycache__", "lib2to3", "pydoc_data"}
 LIBRARIES = ["_bz2", "_ctypes", "_decimal", "_elementtree", "_lzma", "_queue", "_socket",
@@ -9809,7 +9630,6 @@ def copy_licenses():
     target = FILES / "licenses"
     target.mkdir()
     shutil.copy2(PYTHON / "LICENSE.txt", target / "Python.txt")
-    shutil.copy2(PROJECT / "WebView2Loader.LICENSE.txt", target / "WebView2Loader.txt")
     packages = Path(sysconfig.get_path("purelib"))
     for path in packages.glob("pillow-*.dist-info/**/LICENSE*"):
         if path.is_file():
@@ -9864,8 +9684,8 @@ GROUPS = [
         "changes.py", "revert.py", "recycle_bin.py"]),
     ("Clipboard and dragging", [
         "file_clipboard.py", "file_drag.py", "move_drag.py", "com.py"]),
-    ("Programs and web pages in tabs", [
-        "app_tab.py", "app_windows.py", "web_tab.py", "web_page.py"]),
+    ("Other programs in tabs", [
+        "app_tab.py", "app_windows.py", "websites.py"]),
     ("Window and look", [
         "gui_chrome.py", "address_bar.py", "theme.py", "shell_icons.py"]),
     ("Small helpers", [
@@ -9876,7 +9696,7 @@ GROUPS = [
     ("Tests", [
         "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
         "tests/test_linux.py", "tests/test_clipboard.py", "tests/test_drag.py",
-        "tests/test_web.py", "tests/test_apps.py", "tests/other_program.ps1"]),
+        "tests/test_apps.py", "tests/other_program.ps1"]),
 ]
 LANGUAGES = {".py": "python", ".c": "c", ".rc": "c", ".manifest": "xml", ".ps1": "powershell",
              ".sh": "bash"}
@@ -10089,7 +9909,6 @@ sys.path.insert(0, str(PROJECT))
 import recycle_bin
 import revert
 import theme
-import web_page
 import wsl_bridge
 from terminal_tabs import TerminalTabs
 
@@ -10110,7 +9929,6 @@ class Window:
     @classmethod
     def get(cls):
         if cls.root is None:
-            web_page.DATA_FOLDER = HOME / "web"
             theme.sharp_text()
             cls.root = tk.Tk()
             theme.setup(cls.root)
@@ -10983,86 +10801,23 @@ if __name__ == "__main__":
     unittest.main()
 `````
 
-### tests/test_web.py
-
-`````python
-"""Web tabs, with a small web server on this computer instead of the internet."""
-
-import threading
-import unittest
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-import web_page
-from helper import AppTest
-from web_tab import to_url
-
-
-class Addresses(unittest.TestCase):
-    def test_what_is_typed(self):
-        for typed, opens in {
-                "cyberchef": "https://gchq.github.io/CyberChef/",
-                "example.com": "https://example.com",
-                "localhost:8000": "http://localhost:8000",
-                "what is rot13": "https://www.google.com/search?q=what+is+rot13"}.items():
-            self.assertEqual(to_url(typed), opens)
-
-
-class Pages(BaseHTTPRequestHandler):
-    def do_GET(self):                             # pylint: disable=invalid-name
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html")
-        self.end_headers()
-        self.wfile.write(f"<title>page {self.path}</title>".encode())
-
-    def log_message(self, *_args):                # pylint: disable=arguments-differ
-        pass
-
-
-class WebTabs(AppTest):
-    def setUp(self):
-        super().setUp()
-        self.root.deiconify()
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Pages)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.address = f"127.0.0.1:{server.server_port}"
-
-    def title(self):
-        return self.app.result_tabs[-1]["button"].label.cget("text")
-
-    def test_open_go_and_back(self):
-        self.run_command(f"web {self.address}/one")
-        self.wait_for(lambda: self.title() == "page /one", "the page")
-        page = self.app.result_tabs[-1]["frame"].page
-        page.go(f"http://{self.address}/two")
-        self.wait_for(lambda: self.title() == "page /two", "the second page")
-        page.back()
-        self.wait_for(lambda: self.title() == "page /one", "the first page again")
-
-    def test_says_so_when_the_loader_is_missing(self):
-        loader, environment = web_page.LOADER, web_page.WebPage._environment
-        web_page.LOADER, web_page.WebPage._environment = loader.with_name("no.dll"), None
-        try:
-            self.assertIn("no.dll", self.app.open_web("about:blank"))
-        finally:
-            web_page.LOADER, web_page.WebPage._environment = loader, environment
-
-
-if __name__ == "__main__":
-    unittest.main()
-`````
-
 ### tests/test_apps.py
 
 `````python
 """Windows of other programs in a tab. PowerShell plays the other program."""
 
 import ctypes
+import ctypes.wintypes
 import subprocess
+import threading
+import time
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
+import app_tab
 import app_windows
+import websites
 from app_tab import AppTab
 from helper import AppTest
 
@@ -11097,6 +10852,8 @@ class Apps(AppTest):
             self.addCleanup(other.kill)
         self.wait_for(lambda: all(self.find(title) for title in TITLES), "the two programs")
         self.windows = [self.find(title) for title in TITLES]
+        self.windows[1].move(1100, 60, 420, 300)          # so that you can see both
+        self.wait(0.3)
         self.homes = [window.place() for window in self.windows]
 
     def tearDown(self):
@@ -11133,10 +10890,10 @@ class Apps(AppTest):
         self.root.geometry("1300x850+260+70")
         self.wait(0.3)
         self.wait_in(tab)
-        self.app.toggle_web_size()
+        self.app.toggle_tall()
         self.wait(0.3)
         self.wait_in(tab)
-        self.app.toggle_web_size()
+        self.app.toggle_tall()
 
     def test_goes_back_when_the_tab_is_closed(self):
         self.app.close_result_tab(self.hold(0))
@@ -11149,7 +10906,11 @@ class Apps(AppTest):
         main = first["frame"].main
         # Windows only lets a real click make project8 the window being used
         free = first["button"].master                # the bar with the tabs
-        user32.SetCursorPos(free.winfo_rootx() + free.winfo_width() - 5, free.winfo_rooty() + 3)
+        spot = free.winfo_rootx() + free.winfo_width() - 5, free.winfo_rooty() + 3
+        self.to_front(main)
+        self.wait(0.3)
+        self.check_under_mouse(spot, main)
+        user32.SetCursorPos(*spot)
         user32.mouse_event(0x2, 0, 0, 0, 0)
         user32.mouse_event(0x4, 0, 0, 0, 0)
         self.wait_for(lambda: app_windows.active_window() == main, "project8 to be used")
@@ -11161,7 +10922,7 @@ class Apps(AppTest):
 
     def test_tall_only_where_you_want_it(self):
         first = self.hold(0)
-        self.app.toggle_web_size()
+        self.app.toggle_tall()
         self.wait(0.3)
         self.wait_in(first)
         second = self.hold(1)
@@ -11205,7 +10966,111 @@ class Apps(AppTest):
         self.wait_for(lambda: "No open window" in self.app.status_var.get(), "the message")
 
 
+    # Getting windows into a tab in other ways ------------------------------
+
+    def drag(self, start, end):
+        """Really move the mouse, with the button down, from a title_bar()."""
+        window = next(w for w in self.windows if close_to(self.top_middle(w), start))
+        self.check_under_mouse(start, window.handle)
+
+        def move():
+            user32.SetCursorPos(*start)
+            time.sleep(0.3)
+            user32.mouse_event(0x2, 0, 0, 0, 0)
+            time.sleep(0.3)
+            for step in range(1, 21):
+                user32.SetCursorPos(*(a + (b - a) * step // 20 for a, b in zip(start, end)))
+                time.sleep(0.02)
+            time.sleep(0.3)
+            user32.mouse_event(0x4, 0, 0, 0, 0)
+        mouse = threading.Thread(target=move)
+        mouse.start()
+        self.wait_for(lambda: not mouse.is_alive(), "the mouse")
+        self.wait(0.5)
+
+    def title_bar(self, number):
+        """Where to take hold of the window, after bringing it to the front."""
+        window = self.windows[number]
+        self.to_front(int(self.root.wm_frame(), 16))
+        self.to_front(window.handle)
+        self.wait(0.3)
+        return self.top_middle(window)
+
+    @staticmethod
+    def top_middle(window):
+        x, y, width, _ = window.place()
+        return x + width // 2, y + 12
+
+    @staticmethod
+    def to_front(handle):
+        for order in (-1, -2):                       # above everything, and normal again
+            app_windows.user32.SetWindowPos(handle, order, 0, 0, 0, 0, 0x13)
+
+    def check_under_mouse(self, spot, handle):
+        """Never press the button in a window of yours."""
+        under = user32.WindowFromPoint(ctypes.wintypes.POINT(*spot))
+        if app_windows.user32.GetAncestor(under, 2) != handle:
+            self.skipTest("another window is in the way")
+
+    def middle_of(self, widget):
+        return (widget.winfo_rootx() + widget.winfo_width() // 2,
+                widget.winfo_rooty() + widget.winfo_height() // 2)
+
+    def replace(self, owner, name, new):
+        """Until the end of this test."""
+        self.addCleanup(setattr, owner, name, getattr(owner, name))
+        setattr(owner, name, new)
+
+    def test_drag_a_window_in_and_out(self):
+        self.drag(self.title_bar(0), self.middle_of(self.app.result_body))
+        self.assertEqual([tab["frame"].window for tab in self.tabs()], [self.windows[0]])
+        tab = self.tabs()[0]
+        self.wait_in(tab)
+        x, y = self.title_bar(0)
+        self.drag((x, y), (x + 40, y + 40))              # only a little: it snaps back
+        self.assertEqual(self.tabs(), [tab])
+        self.wait_in(tab)
+        self.drag(self.title_bar(0), (500, 20))
+        self.assertEqual(self.tabs(), [])
+
+    def test_drag_a_window_past(self):
+        self.drag(self.title_bar(0), self.middle_of(self.app.tree))
+        self.assertEqual(self.tabs(), [], "only the area under the file list takes windows")
+
+    def test_open_puts_the_new_window_in_a_tab(self):
+        path = self.make("hello file.txt")
+        script = WINDOW % "hello file - Some Program"
+
+        def start(opened):
+            self.assertEqual(Path(opened), path)
+            other = subprocess.Popen(["powershell", "-NoProfile", "-STA", "-Command", script],
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+            self.addCleanup(other.wait)
+            self.addCleanup(other.kill)
+
+        self.replace(app_tab.os, "startfile", start)
+        self.run_command('open "hello file.txt"')
+        self.wait_for(self.tabs, "the tab")
+        self.assertEqual(self.tabs()[0]["frame"].window.title, "hello file - Some Program")
+
+    def test_web_uses_the_browser(self):
+        started = []
+        self.replace(websites, "subprocess", SimpleNamespace(Popen=started.append))
+        self.run_command("web cyberchef")
+        (program, option, url), = started
+        self.assertTrue(Path(program).is_file())
+        self.assertEqual((option, url), ("--new-window", websites.SITES["cyberchef"]))
+
+
 class Names(unittest.TestCase):
+    def test_what_is_typed_after_web(self):
+        for typed, opens in {
+                "cyberchef": "https://gchq.github.io/CyberChef/",
+                "example.com": "https://example.com",
+                "localhost:8000": "http://localhost:8000",
+                "what is rot13": "https://www.google.com/search?q=what+is+rot13"}.items():
+            self.assertEqual(websites.to_url(typed), opens)
+
     def test_start_menu(self):
         menu = app_windows.StartMenu()
         menu.programs = {"Notepad++": "1", "Notepad": "2", "Word": "3"}

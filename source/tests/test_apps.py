@@ -1,10 +1,17 @@
 """Windows of other programs in a tab. PowerShell plays the other program."""
 
 import ctypes
+import ctypes.wintypes
 import subprocess
+import threading
+import time
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
+import app_tab
 import app_windows
+import websites
 from app_tab import AppTab
 from helper import AppTest
 
@@ -39,6 +46,8 @@ class Apps(AppTest):
             self.addCleanup(other.kill)
         self.wait_for(lambda: all(self.find(title) for title in TITLES), "the two programs")
         self.windows = [self.find(title) for title in TITLES]
+        self.windows[1].move(1100, 60, 420, 300)          # so that you can see both
+        self.wait(0.3)
         self.homes = [window.place() for window in self.windows]
 
     def tearDown(self):
@@ -75,10 +84,10 @@ class Apps(AppTest):
         self.root.geometry("1300x850+260+70")
         self.wait(0.3)
         self.wait_in(tab)
-        self.app.toggle_web_size()
+        self.app.toggle_tall()
         self.wait(0.3)
         self.wait_in(tab)
-        self.app.toggle_web_size()
+        self.app.toggle_tall()
 
     def test_goes_back_when_the_tab_is_closed(self):
         self.app.close_result_tab(self.hold(0))
@@ -91,7 +100,11 @@ class Apps(AppTest):
         main = first["frame"].main
         # Windows only lets a real click make project8 the window being used
         free = first["button"].master                # the bar with the tabs
-        user32.SetCursorPos(free.winfo_rootx() + free.winfo_width() - 5, free.winfo_rooty() + 3)
+        spot = free.winfo_rootx() + free.winfo_width() - 5, free.winfo_rooty() + 3
+        self.to_front(main)
+        self.wait(0.3)
+        self.check_under_mouse(spot, main)
+        user32.SetCursorPos(*spot)
         user32.mouse_event(0x2, 0, 0, 0, 0)
         user32.mouse_event(0x4, 0, 0, 0, 0)
         self.wait_for(lambda: app_windows.active_window() == main, "project8 to be used")
@@ -103,7 +116,7 @@ class Apps(AppTest):
 
     def test_tall_only_where_you_want_it(self):
         first = self.hold(0)
-        self.app.toggle_web_size()
+        self.app.toggle_tall()
         self.wait(0.3)
         self.wait_in(first)
         second = self.hold(1)
@@ -147,7 +160,111 @@ class Apps(AppTest):
         self.wait_for(lambda: "No open window" in self.app.status_var.get(), "the message")
 
 
+    # Getting windows into a tab in other ways ------------------------------
+
+    def drag(self, start, end):
+        """Really move the mouse, with the button down, from a title_bar()."""
+        window = next(w for w in self.windows if close_to(self.top_middle(w), start))
+        self.check_under_mouse(start, window.handle)
+
+        def move():
+            user32.SetCursorPos(*start)
+            time.sleep(0.3)
+            user32.mouse_event(0x2, 0, 0, 0, 0)
+            time.sleep(0.3)
+            for step in range(1, 21):
+                user32.SetCursorPos(*(a + (b - a) * step // 20 for a, b in zip(start, end)))
+                time.sleep(0.02)
+            time.sleep(0.3)
+            user32.mouse_event(0x4, 0, 0, 0, 0)
+        mouse = threading.Thread(target=move)
+        mouse.start()
+        self.wait_for(lambda: not mouse.is_alive(), "the mouse")
+        self.wait(0.5)
+
+    def title_bar(self, number):
+        """Where to take hold of the window, after bringing it to the front."""
+        window = self.windows[number]
+        self.to_front(int(self.root.wm_frame(), 16))
+        self.to_front(window.handle)
+        self.wait(0.3)
+        return self.top_middle(window)
+
+    @staticmethod
+    def top_middle(window):
+        x, y, width, _ = window.place()
+        return x + width // 2, y + 12
+
+    @staticmethod
+    def to_front(handle):
+        for order in (-1, -2):                       # above everything, and normal again
+            app_windows.user32.SetWindowPos(handle, order, 0, 0, 0, 0, 0x13)
+
+    def check_under_mouse(self, spot, handle):
+        """Never press the button in a window of yours."""
+        under = user32.WindowFromPoint(ctypes.wintypes.POINT(*spot))
+        if app_windows.user32.GetAncestor(under, 2) != handle:
+            self.skipTest("another window is in the way")
+
+    def middle_of(self, widget):
+        return (widget.winfo_rootx() + widget.winfo_width() // 2,
+                widget.winfo_rooty() + widget.winfo_height() // 2)
+
+    def replace(self, owner, name, new):
+        """Until the end of this test."""
+        self.addCleanup(setattr, owner, name, getattr(owner, name))
+        setattr(owner, name, new)
+
+    def test_drag_a_window_in_and_out(self):
+        self.drag(self.title_bar(0), self.middle_of(self.app.result_body))
+        self.assertEqual([tab["frame"].window for tab in self.tabs()], [self.windows[0]])
+        tab = self.tabs()[0]
+        self.wait_in(tab)
+        x, y = self.title_bar(0)
+        self.drag((x, y), (x + 40, y + 40))              # only a little: it snaps back
+        self.assertEqual(self.tabs(), [tab])
+        self.wait_in(tab)
+        self.drag(self.title_bar(0), (500, 20))
+        self.assertEqual(self.tabs(), [])
+
+    def test_drag_a_window_past(self):
+        self.drag(self.title_bar(0), self.middle_of(self.app.tree))
+        self.assertEqual(self.tabs(), [], "only the area under the file list takes windows")
+
+    def test_open_puts_the_new_window_in_a_tab(self):
+        path = self.make("hello file.txt")
+        script = WINDOW % "hello file - Some Program"
+
+        def start(opened):
+            self.assertEqual(Path(opened), path)
+            other = subprocess.Popen(["powershell", "-NoProfile", "-STA", "-Command", script],
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+            self.addCleanup(other.wait)
+            self.addCleanup(other.kill)
+
+        self.replace(app_tab.os, "startfile", start)
+        self.run_command('open "hello file.txt"')
+        self.wait_for(self.tabs, "the tab")
+        self.assertEqual(self.tabs()[0]["frame"].window.title, "hello file - Some Program")
+
+    def test_web_uses_the_browser(self):
+        started = []
+        self.replace(websites, "subprocess", SimpleNamespace(Popen=started.append))
+        self.run_command("web cyberchef")
+        (program, option, url), = started
+        self.assertTrue(Path(program).is_file())
+        self.assertEqual((option, url), ("--new-window", websites.SITES["cyberchef"]))
+
+
 class Names(unittest.TestCase):
+    def test_what_is_typed_after_web(self):
+        for typed, opens in {
+                "cyberchef": "https://gchq.github.io/CyberChef/",
+                "example.com": "https://example.com",
+                "localhost:8000": "http://localhost:8000",
+                "what is rot13": "https://www.google.com/search?q=what+is+rot13"}.items():
+            self.assertEqual(websites.to_url(typed), opens)
+
     def test_start_menu(self):
         menu = app_windows.StartMenu()
         menu.programs = {"Notepad++": "1", "Notepad": "2", "Word": "3"}
