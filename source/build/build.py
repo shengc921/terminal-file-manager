@@ -120,13 +120,12 @@ def copy_licenses():
 
 
 def main():
-    if OUT.exists():
-        old = OUT.with_name("project8-app.old")
-        try:
-            OUT.rename(old)              # not possible while it is used
-        except PermissionError:
-            sys.exit("Close project8 first (or what else uses the folder project8-app)")
-        shutil.rmtree(old)
+    try:
+        (OUT / "project8.exe").unlink(missing_ok=True)       # not possible while it runs
+    except PermissionError:
+        sys.exit("Close project8 first")
+    if FILES.exists():
+        shutil.rmtree(FILES)
     FILES.mkdir(parents=True)
     compile_launcher()
     copy_python()

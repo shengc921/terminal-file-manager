@@ -1,4 +1,5 @@
 import ctypes
+import os
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
@@ -723,6 +724,7 @@ def main():
         one_window.wait_until_closed()
     elif one_window.show_open_window():
         return                       # project8 is already open: use that window
+    os.chdir(Path.home())            # else programs opened from here keep our folder in use
     theme.sharp_text()
     root = tk.Tk()
     theme.setup(root)

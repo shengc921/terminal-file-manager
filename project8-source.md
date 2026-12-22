@@ -1,6 +1,6 @@
 # project8: all source code
 
-A file manager and terminal for Windows that share one folder. 43 files, 10,803 lines.
+A file manager and terminal for Windows that share one folder. 43 files, 10,804 lines.
 
 This file is for reading. The separate files are in the folder `source`.
 
@@ -8,7 +8,7 @@ This file is for reading. The separate files are in the folder `source`.
 
 **Start here**
 
-- `GUI-interface.py` (741 lines): The program itself: the window, the file list, and what connects the parts
+- `GUI-interface.py` (743 lines): The program itself: the window, the file list, and what connects the parts
 - `cli_interface.py` (1801 lines): A cmd-style terminal that shares its current folder with the GUI
 - `unix_commands.py` (692 lines): Linux-style commands for the project8 terminal, like the ones in WSL
 
@@ -59,7 +59,7 @@ This file is for reading. The separate files are in the folder `source`.
 **Making project8.exe**
 
 - `build/launcher.c` (53 lines): The program project8.exe: loads Python and starts project8
-- `build/build.py` (143 lines): Makes project8.exe
+- `build/build.py` (142 lines): Makes project8.exe
 - `build/one_file.py` (80 lines): Puts all source code into one file to read or share
 - `build/project8.rc` (25 lines): Icon and version of project8.exe
 - `build/project8.manifest` (18 lines): Windows settings of project8.exe
@@ -82,6 +82,7 @@ This file is for reading. The separate files are in the folder `source`.
 
 `````python
 import ctypes
+import os
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
@@ -806,6 +807,7 @@ def main():
         one_window.wait_until_closed()
     elif one_window.show_open_window():
         return                       # project8 is already open: use that window
+    os.chdir(Path.home())            # else programs opened from here keep our folder in use
     theme.sharp_text()
     root = tk.Tk()
     theme.setup(root)
@@ -9639,13 +9641,12 @@ def copy_licenses():
 
 
 def main():
-    if OUT.exists():
-        old = OUT.with_name("project8-app.old")
-        try:
-            OUT.rename(old)              # not possible while it is used
-        except PermissionError:
-            sys.exit("Close project8 first (or what else uses the folder project8-app)")
-        shutil.rmtree(old)
+    try:
+        (OUT / "project8.exe").unlink(missing_ok=True)       # not possible while it runs
+    except PermissionError:
+        sys.exit("Close project8 first")
+    if FILES.exists():
+        shutil.rmtree(FILES)
     FILES.mkdir(parents=True)
     compile_launcher()
     copy_python()
