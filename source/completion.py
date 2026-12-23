@@ -57,7 +57,7 @@ class Programs:
         if wsl_bridge.wsl_available():
             try:
                 answer = subprocess.run(
-                    ["wsl", "-e", "bash", "-c", LIST_LINUX], capture_output=True, timeout=60,
+                    [*wsl_bridge.wsl(), "-e", "bash", "-c", LIST_LINUX], capture_output=True, timeout=60,
                     check=False, creationflags=subprocess.CREATE_NO_WINDOW).stdout
             except (OSError, subprocess.TimeoutExpired):
                 return

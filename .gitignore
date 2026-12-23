@@ -2,3 +2,5 @@ __pycache__/
 # Made by source/build/build.py
 /project8-app/
 /source/dist/
+# Compiled C
+*.exe

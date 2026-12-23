@@ -13,6 +13,7 @@ import tempfile
 import time
 import tkinter as tk
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 PROJECT = Path(os.environ.get("P8_TEST_FOLDER")               # the app folder of a built project8
@@ -22,6 +23,7 @@ sys.path.insert(0, str(PROJECT))
 # pylint: disable=wrong-import-position
 import recycle_bin
 import revert
+import snapshots
 import theme
 import wsl_bridge
 from terminal_tabs import TerminalTabs
@@ -33,6 +35,19 @@ spec.loader.exec_module(gui)
 
 HAS_LINUX = wsl_bridge.wsl_available()
 HOME = Path(tempfile.mkdtemp(prefix="p8test_")).resolve()      # all test folders are in here
+snapshots.FOLDER = HOME / "snapshots"                          # not among your own
+
+
+class LongAgo(date):
+    """Its own day folder in the Recycle Bin for each test program, so that it
+    stays away from what you deleted today, and from tests running beside it."""
+
+    @classmethod
+    def today(cls):
+        return date(1990, 1, 1) + timedelta(days=os.getpid() % 10_000)
+
+
+recycle_bin.date = LongAgo
 
 
 class Window:
@@ -81,7 +96,8 @@ class AppTest(unittest.TestCase):
         self.terminals.select(self.terminal)
         self.run_command(f'cd "{HOME}"')
         for item in recycle_bin.contents():          # only what this test deleted
-            if item.was.is_relative_to(self.folder):
+            if item.was.is_relative_to(HOME):         # a snapshot's copy is there too
+                item.was = self.folder / item.was.name
                 item.restore(self.app.free_name)
         shutil.rmtree(self.folder, ignore_errors=True)
         self.assertEqual(Window.errors, [], "an error happened inside the window")
@@ -170,7 +186,7 @@ class LinuxTest(AppTest):
         super().setUp()
         self.root.deiconify()
         if Window.linux is None or Window.linux.closed:
-            Window.linux = self.terminals.open("linux")
+            Window.linux = self.terminals.open(True)
         self.linux = Window.linux
         self.terminals.select(self.linux)
         self.wait_for(lambda: self.linux.at_prompt, "Linux to start", 60)

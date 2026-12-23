@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import app_tab
 import app_windows
 import websites
+import wsl_bridge
 from app_tab import AppTab
 from helper import AppTest
 
@@ -247,6 +248,14 @@ class Apps(AppTest):
         self.wait_for(self.tabs, "the tab")
         self.assertEqual(self.tabs()[0]["frame"].window.title, "hello file - Some Program")
 
+
+class Web(AppTest):
+    """The browser itself is not started."""
+
+    def replace(self, place, name, value):
+        self.addCleanup(setattr, place, name, getattr(place, name))
+        setattr(place, name, value)
+
     def test_web_uses_the_browser(self):
         started = []
         self.replace(websites, "subprocess", SimpleNamespace(Popen=started.append))
@@ -254,6 +263,21 @@ class Apps(AppTest):
         (program, option, url), = started
         self.assertTrue(Path(program).is_file())
         self.assertEqual((option, url), ("--new-window", websites.SITES["cyberchef"]))
+
+    def test_plus_opens_the_browser(self):
+        started = []
+        self.replace(websites, "subprocess", SimpleNamespace(Popen=started.append))
+        self.replace(websites, "browser", lambda: r"C:\chrome.exe")
+        self.app.open_browser()
+        self.replace(websites, "browser", lambda: r"C:\Mozilla Firefox\firefox.exe")
+        self.run_command("web")
+        self.assertEqual([words[1:] for words in started], [["--new-window"], ["-browser"]])
+
+        def none():
+            raise OSError(0, "no default browser found")
+        self.replace(websites, "browser", none)
+        self.app.open_browser()
+        self.assertIn("no default browser", self.app.status_var.get())
 
 
 class Names(unittest.TestCase):
@@ -264,6 +288,25 @@ class Names(unittest.TestCase):
                 "localhost:8000": "http://localhost:8000",
                 "what is rot13": "https://www.google.com/search?q=what+is+rot13"}.items():
             self.assertEqual(websites.to_url(typed), opens)
+
+    def test_which_linux(self):
+        """Docker's own Linux has no bash; Windows has a wsl.exe even without Linux."""
+        real = wsl_bridge.subprocess, wsl_bridge.shutil
+        self.addCleanup(lambda: (setattr(wsl_bridge, "subprocess", real[0]),
+                                 setattr(wsl_bridge, "shutil", real[1]),
+                                 wsl_bridge.wsl.cache_clear()))
+        wsl_bridge.shutil = SimpleNamespace(which=lambda name: name)
+        for names, code, start in (("kali-linux\r\n", 0, ["wsl"]),
+                                   ("Ubuntu\r\ndocker-desktop\r\n", 0, ["wsl"]),
+                                   ("docker-desktop\r\nUbuntu\r\n", 0, ["wsl", "-d", "Ubuntu"]),
+                                   ("docker-desktop\r\n", 0, []), ("", 0, []),
+                                   ("Windows Subsystem for Linux is not installed", 1, [])):
+            answer = SimpleNamespace(returncode=code, stdout=names.encode("utf-16-le"))
+            wsl_bridge.subprocess = SimpleNamespace(
+                run=lambda *a, answer=answer, **k: answer, DEVNULL=0, CREATE_NO_WINDOW=0,
+                TimeoutExpired=real[0].TimeoutExpired)
+            wsl_bridge.wsl.cache_clear()
+            self.assertEqual(wsl_bridge.wsl(), start, names)
 
     def test_start_menu(self):
         menu = app_windows.StartMenu()

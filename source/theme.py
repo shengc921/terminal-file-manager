@@ -50,7 +50,7 @@ GLYPHS = {
     "rename": 0xE8AC, "open": 0xE8A7, "delete": 0xE74D, "sort": 0xE8CB,
     "view": 0xE8FD, "more": 0xE712, "details": 0xE946, "process": 0xE9D9, "reload": 0xE72C,
     "expand": 0xE740, "shrink": 0xE73F, "close": 0xE711,
-    "linux": 0xE756,
+    "linux": 0xE756, "star": 0xE734, "star_full": 0xE735,
 }
 
 LOOKS = {"Bar": BAR, "List": LIST, "Term": TERM}    # what a button or tab is on

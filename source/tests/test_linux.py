@@ -32,6 +32,25 @@ class Linux(LinuxTest):
         self.assertIn("cat 'my notes.txt'", self.screen())
         self.assertIn("hello from the file", self.screen())
 
+    def test_windows_shells_work_in_it(self):
+        """What was typed in there is one step."""
+        steps = len(self.app.changes.steps)
+        self.make("old.txt")
+        for shell, lines in (("cmd.exe", ("echo hello > one.txt", "del old.txt")),
+                             ("powershell.exe -NoProfile", ("New-Item two.txt | Out-Null",))):
+            self.type_line(shell)
+            self.wait_for(lambda: self.screen().rstrip().endswith(">"), f"the prompt of {shell}", 30)
+            for line in lines:
+                self.type_line(line)
+                self.wait(0.7)
+            self.bash("exit")
+            self.bash("clear")
+        self.assertEqual(self.names(), ["one.txt", "two.txt"])
+        done = [sorted((change.kind, change.path.name) for change in step.changes)
+                for step in self.app.changes.steps[steps:]]
+        self.assertEqual(done, [[("added", "one.txt"), ("removed", "old.txt")],
+                                [("added", "two.txt")]])
+
     def test_tab_is_quick_and_knows_our_commands(self):
         """bash itself would search all Windows folders, which can take a minute."""
         self.make("my notes.txt", "hello")

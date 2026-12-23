@@ -1,7 +1,12 @@
 """The project8 terminal: its commands, the Recycle Bin, changes and revert."""
 
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
+import recycle_bin
+import wsl_bridge
 from completion import PROGRAMS
 from helper import AppTest
 
@@ -69,6 +74,19 @@ class Tab(AppTest):
         self.assertEqual(self.tab("cat nothing"), "cat nothing")
 
 
+class NewTerminal(AppTest):
+    def test_plus_opens_linux_if_there_is_one(self):
+        real = wsl_bridge.wsl_available
+        self.addCleanup(setattr, wsl_bridge, "wsl_available", real)
+        self.addCleanup(self.terminals.__dict__.pop, "open", None)
+        opened = []
+        self.terminals.open = opened.append
+        for linux in (True, False):
+            wsl_bridge.wsl_available = lambda linux=linux: linux
+            self.terminals.new()
+        self.assertEqual(opened, [True, False])
+
+
 class RecycleBin(AppTest):
     def test_rm_asks_first(self):
         self.make("a.txt")
@@ -82,6 +100,27 @@ class RecycleBin(AppTest):
         self.run_command('rm "only for this test.txt"', "y")
         self.run_command('restore "only for this test.txt"')
         self.assertEqual((self.folder / "only for this test.txt").read_text(), "precious")
+
+    def test_restore_while_the_day_folder_is_in_use(self):
+        """What could not be cleaned up is no reason to say that restore failed."""
+        with tempfile.TemporaryDirectory() as place:
+            day = Path(place, "2026-01-02")
+            day.mkdir()
+            (day / recycle_bin.LIST).touch()
+            (day / "a.txt").write_text("precious")
+            folder = SimpleNamespace(content=day, was=day, record=Path(place, "record"))
+            folder.record.touch()
+            item = recycle_bin.InDay(folder, day / "a.txt", self.folder / "a.txt", None)
+            real = Path.unlink
+            self.addCleanup(setattr, Path, "unlink", real)
+
+            def in_use(path, missing_ok=False):
+                raise PermissionError(32, "in use", str(path))
+            Path.unlink = in_use
+            item.restore(self.app.free_name)
+            Path.unlink = real
+            self.assertEqual((self.folder / "a.txt").read_text(), "precious")
+            self.assertTrue(folder.record.exists())
 
 
 class Revert(AppTest):

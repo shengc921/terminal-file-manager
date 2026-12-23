@@ -14,7 +14,6 @@ import theme
 import websites
 from app_windows import START_MENU, AppWindow
 from theme import px
-from websites import SITES
 
 SHORT_NAMES = {"vscode": "visual studio code", "code": "visual studio code",
                "google": "google chrome", "chrome": "google chrome",
@@ -175,10 +174,8 @@ class AppTabs:
     """The part of the main window that opens these tabs (for FileExplorerApp)."""
 
     def app_menu(self, menu):
-        """Fill the + menu: a web page, the open windows, and programs to start."""
+        """Right-click on +: the open windows, and programs to start."""
         menu.delete(0, "end")
-        menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
-        menu.add_separator()
         for window in self.free_windows()[:12]:
             name, title = window.program, window.title
             label = title if name.lower() in title.lower() else f"{title}  -  {name}"
@@ -239,8 +236,15 @@ class AppTabs:
 
         self.catch_window(path.name, lambda: os.startfile(path), is_it)
 
-    def open_web(self, url):
-        """Open a page in your browser, in a tab here. Raises OSError."""
+    def open_browser(self):
+        """The + button: a new window of your browser, in a tab here."""
+        try:
+            self.open_web()
+        except OSError as err:
+            self.status_var.set(f"Could not open your browser: {err.strerror or err}")
+
+    def open_web(self, url=None):
+        """Open a page (None: the browser's own first page) in a tab. Raises OSError."""
         program = app_windows.description(websites.browser())
         self.catch_window(program, lambda: websites.open_in_browser(url),
                           lambda window, is_new: is_new and window.program == program)

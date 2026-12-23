@@ -27,7 +27,6 @@ self.current_path and the rest of the file list are available here.
 import ctypes
 import json
 import os
-import shutil
 import tkinter as tk
 import uuid
 from pathlib import Path
@@ -36,9 +35,9 @@ from tkinter import messagebox, simpledialog, ttk
 import admin
 import shell_icons
 import theme
+import wsl_bridge
 from address_bar import AddressBar, SearchBox
 from theme import px
-from websites import SITES
 
 PINS_FILE = Path(os.environ["LOCALAPPDATA"], "project8", "pins.json")    # folders you pinned
 BAD_NAME_CHARS = set('\\/:*?"<>|')                  # Windows forbids these
@@ -182,9 +181,9 @@ class ExplorerChrome:
         new_menu.add_command(label="Folder", accelerator="mkdir", command=self.new_folder)
         new_menu.add_command(label="Text file", accelerator="touch", command=self.new_text_file)
         new_menu.add_separator()
-        new_menu.add_command(label="Terminal", command=lambda: self.terminals.new_menu())
-        new_menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
-        button(bar, "new", "New folder, file, terminal or web page",
+        new_menu.add_command(label="Terminal", command=lambda: self.terminals.new())
+        new_menu.add_command(label="Browser", command=self.open_browser)
+        button(bar, "new", "New folder, file, terminal or browser window",
                lambda: self.drop_down(new_menu, "new"), "New")
         gap()
         button(bar, "cut", "Cut  (Ctrl+X)", lambda: self.put_on_clipboard("cut"), "Cut")
@@ -225,6 +224,8 @@ class ExplorerChrome:
         more_menu.add_separator()
         more_menu.add_command(label="Changes (what each command did)", accelerator="changes",
                               command=lambda: self.run_in_terminal("changes"))
+        more_menu.add_command(label="Snapshots (old versions of files)", accelerator="snapshots",
+                              command=lambda: self.run_in_terminal("snapshots"))
         more_menu.add_command(label="Pin this folder to the sidebar", command=self.pin_current)
         if not admin.is_admin():
             more_menu.add_separator()
@@ -278,7 +279,7 @@ class ExplorerChrome:
         keys = [("<Control-Shift-{}>", "c", self.on_copy_key),
                 ("<Control-Shift-{}>", "v", self.on_paste_key)]
         if stop_key:
-            keys.append(("<Control-{}>", "c", lambda e: self.terminal.on_ctrl_c(e)))
+            keys.append(("<Control-{}>", "c", lambda e: self.terminals.active.on_ctrl_c(e)))
         for pattern, key, handler in keys:
             widget.bind(pattern.format(key), handler)
             widget.bind(pattern.format(key.upper()), handler)   # Caps Lock on / off
@@ -419,6 +420,7 @@ class ExplorerChrome:
         if paths:
             # -r so folders work too; rm uses the Recycle Bin
             if self.terminal.real and self.terminal.can_use(paths):
+                self.terminals.select(self.terminal)
                 self.terminal.fill_in(f"rm -r {self.terminal.names_for(paths)}")
             else:                            # asks y/N, see finish_command
                 self.run_in_terminal(f"rm -r {self.quoted(paths)}")
@@ -427,9 +429,10 @@ class ExplorerChrome:
     def details_selected(self):
         paths = self.selected_paths() or [self.current_path]
         if self.terminal.real and self.terminal.can_use(paths):
+            self.terminals.select(self.terminal)
             self.terminal.run(f"stat {self.terminal.names_for(paths)}")
             return
-        if self.terminal.real:               # its output is under a project8 terminal
+        if self.terminals.active is not self.terminals.for_commands():   # to see its output
             self.terminals.select(self.terminals.for_commands())
         self.run_in_terminal(f"stat {self.quoted(paths)}")
 
@@ -477,6 +480,8 @@ class ExplorerChrome:
                 self.status_var.set(f"Can't put '{src.name}' inside itself")
                 continue
             target = self.free_name(folder, src.name)
+            if target.name != src.name:          # an old version says which one it is
+                target = self.free_name(folder, self.changes.snapshots.paste_name(src))
             if target.name == src.name:
                 plain.append(src)
             else:
@@ -575,8 +580,11 @@ class ExplorerChrome:
         self.view_var.set(view)
         self.tree["displaycolumns"] = () if view == "list" else "#all"
 
-    def sort_items(self, items):
+    def sort_items(self, items, by=None, reverse=None):
         """Folders first, then files, each in the chosen order."""
+        by = by or self.sort_by
+        reverse = self.sort_reverse if reverse is None else reverse
+
         def stat_of(p):
             try:
                 return p.stat()
@@ -585,16 +593,16 @@ class ExplorerChrome:
 
         def key(p):
             st = stat_of(p)
-            if self.sort_by == "time":
+            if by == "time":
                 return -(st.st_mtime if st else 0)          # newest first, like ls -t
-            if self.sort_by == "size":
+            if by == "size":
                 return -(st.st_size if st and not p.is_dir() else 0)   # biggest first
-            if self.sort_by == "extension":
+            if by == "extension":
                 return (p.suffix.lower(), p.name.lower())
             return p.name.lower()
 
-        dirs = sorted((p for p in items if p.is_dir()), key=key, reverse=self.sort_reverse)
-        files = sorted((p for p in items if not p.is_dir()), key=key, reverse=self.sort_reverse)
+        dirs = sorted((p for p in items if p.is_dir()), key=key, reverse=reverse)
+        files = sorted((p for p in items if not p.is_dir()), key=key, reverse=reverse)
         return dirs + files
 
     # ------------------------------------------------------------------
@@ -636,7 +644,7 @@ class ExplorerChrome:
         for drive in os.listdrives():
             self.add_side_folder(pc, Path(drive), drive_label(drive))
 
-        if shutil.which("wsl"):       # WSL installed: its files live here
+        if wsl_bridge.wsl_available():       # its files live here
             self.add_side_folder("", Path(r"\\wsl.localhost"), "Linux",
                                  icon=theme.row_icon("linux", theme.ACCENT))
 

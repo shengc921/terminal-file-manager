@@ -1,9 +1,9 @@
-"""Run Linux commands in WSL (your kali-linux) from the project8 terminal.
+"""Run Linux commands in WSL (your default Linux) from the project8 terminal.
 
 A command that isn't built in goes to cmd.exe as before, unless Windows
 doesn't know it. Then, if WSL is installed, it runs in Linux instead:
 
-    file xxx.pdf           ->  Kali's file, in this same folder (/mnt/c/...)
+    file xxx.pdf           ->  Linux's file, in this same folder (/mnt/c/...)
     md5sum @               ->  @ becomes 'sub dir/a.txt' (Linux-style paths)
     linux echo hi | tr a-z A-Z
                            ->  linux <command> always runs in Linux, so the
@@ -11,7 +11,7 @@ doesn't know it. Then, if WSL is installed, it runs in Linux instead:
                                it starts with a word Windows knows (echo)
 
 apt / sudo need your password, and this terminal can't take typed input
-while a command runs, so they open in their own Kali window instead:
+while a command runs, so they open in their own Linux window instead:
 
     apt install exiftool   ->  new window running  sudo apt install exiftool
 
@@ -39,17 +39,29 @@ APT_NEEDS_ROOT = {"install", "remove", "purge", "update", "upgrade",
 
 
 @lru_cache(maxsize=1)
-def wsl_available():
-    """True if WSL is installed with at least one Linux distro. Checked once."""
+def wsl():
+    """How to start your Linux: ["wsl"], or [] without one. Checked once.
+
+    Every Windows 11 has a wsl.exe, also without a Linux. And Docker adds a
+    Linux of its own, without bash: if that is the default, take the next one."""
     if not shutil.which("wsl"):
-        return False
+        return []
     try:
-        result = subprocess.run(["wsl", "-l", "-q"], capture_output=True, timeout=10, check=False,
-                                creationflags=subprocess.CREATE_NO_WINDOW)
+        result = subprocess.run(["wsl", "-l", "-q"], stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=10, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):
-        return False
+        return []
+    if result.returncode != 0:
+        return []
     names = result.stdout.decode("utf-16-le", errors="ignore").replace("\x00", "").split()
-    return result.returncode == 0 and bool(names)
+    usable = [name for name in names if not name.lower().startswith("docker-desktop")]
+    if not usable:
+        return []
+    return ["wsl"] if usable[0] == names[0] else ["wsl", "-d", usable[0]]
+
+
+def wsl_available():
+    return bool(wsl())
 
 
 def windows_path(name):
@@ -119,7 +131,7 @@ def window_command(line):
         line = "sudo " + line
     script = (f"echo '$ {line}'; {line}; status=$?; echo; "
               "read -rp \"Finished (exit code $status). Press Enter to close. \" _")
-    return line, ["wsl", "-e", "bash", "-c", script]
+    return line, [*wsl(), "-e", "bash", "-c", script]
 
 
 def open_window(line, cwd):
@@ -135,7 +147,7 @@ def start_bash(cwd):
     pipes need no escaping. setsid puts everything it starts in one group,
     which kill_linux can end together."""
     return subprocess.Popen(
-        ["wsl", "-e", "setsid", "-w", "bash", "-s"],
+        [*wsl(), "-e", "setsid", "-w", "bash", "-s"],
         cwd=cwd,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -170,7 +182,7 @@ def wait_for_port(pid):
             done
             sleep 0.5
         done"""
-    answer = subprocess.run(["wsl", "-e", "bash", "-c", script], capture_output=True,
+    answer = subprocess.run([*wsl(), "-e", "bash", "-c", script], capture_output=True,
                             check=False, creationflags=subprocess.CREATE_NO_WINDOW).stdout.strip()
     return int(answer) if answer.isdigit() else None
 
@@ -179,5 +191,5 @@ def kill_linux(pid):
     """End bash and everything it started: first politely, like Ctrl+C (INT),
     then by force for anything that ignored it."""
     script = f"kill -INT -- -{pid}; sleep 0.5; kill -KILL -- -{pid}"
-    subprocess.run(["wsl", "-e", "bash", "-c", script], capture_output=True,
+    subprocess.run([*wsl(), "-e", "bash", "-c", script], capture_output=True,
                    check=False, creationflags=subprocess.CREATE_NO_WINDOW)

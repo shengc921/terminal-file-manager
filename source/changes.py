@@ -2,8 +2,8 @@
 
 project8's own commands (rm, mv, mkdir ...) say what they did. For every other
 command the folder is compared before and after, so it doesn't matter what the
-command was. What is inside a file is not kept: a changed file is listed, but
-not put back (that is what Git is for).
+command was. revert does not put back what was inside a changed file; its old
+content is in the Snapshots tab (snapshots.py).
 
 A file a command deletes is gone before we can look. So each file gets a second
 name (a "hard link") in our own folder first. That takes no extra space, and
@@ -19,12 +19,12 @@ import time
 from pathlib import Path
 
 import recycle_bin
+from snapshots import BIGGEST, NOT_INSIDE, Memory, Snapshots, look_of, tree_of
 
 KEEP_IN = Path(os.environ["LOCALAPPDATA"]) / "project8" / "undo"
 LIMIT = 2000                      # files in a folder; with more, only its top level is compared
 LIMIT_AFTER = 50_000              # a command may add many
 LINK_SECONDS = 1.5                # at most this long before a command starts
-NOT_INSIDE = {".git", "node_modules", "__pycache__", ".venv", "venv"}   # huge, not looked into
 READ_ONLY, IN_THE_CLOUD = 0x1, 0x1000 | 0x400000      # files that don't get a second name
 
 
@@ -39,6 +39,9 @@ class Seen:
         self.look = None if self.is_dir else (info.st_size, info.st_mtime_ns)
         self.linkable = not (self.is_dir or is_link
                              or info.st_file_attributes & (READ_ONLY | IN_THE_CLOUD))
+        # Reading a file that is in the cloud would download it
+        self.readable = not (self.is_dir or is_link or info.st_size > BIGGEST
+                             or info.st_file_attributes & IN_THE_CLOUD)
 
 
 def scan(folder, deep, limit):
@@ -128,13 +131,17 @@ class Keeper:
 class Change:
     """One thing that happened to one file or folder."""
 
-    def __init__(self, kind, path, to=None, kept=None, undoes=None):
+    def __init__(self, kind, path, to=None, kept=None, undoes=None, old=None):
         self.kind = kind              # "added", "removed", "moved" or "changed"
         self.path = Path(path)
         self.to = to                  # moved: the new place
         self.kept = kept              # removed: [(path, is_dir, second name or None)],
         #                               or None when it is in the Recycle Bin
         self.undoes = undoes          # the Change this one took back
+        # For the snapshot. changed: the old Content, or (second name, None).
+        # removed: {path: Content} of the files in it
+        self.old = old
+        self.renamed = {}             # removed: files in it that only moved -> their new path
         self.when = time.time()
         self.reverted = False
 
@@ -162,7 +169,7 @@ class Change:
         if self.kind == "moved":
             return "move it back"
         if self.kind == "changed":
-            return "nothing: old content isn't kept"
+            return "nothing: see snapshots"
         if not self.possible():
             return "can't: it wasn't kept"
         lost = len(self.lost())
@@ -190,12 +197,13 @@ class Step:
 class Before:
     """A folder just before a command starts."""
 
-    def __init__(self, line, folder, deep, files, links, step_count):
+    def __init__(self, line, folder, deep, files, links, contents, step_count):
         self.line = line
         self.folder = folder
         self.deep = deep
         self.files = files
         self.links = links
+        self.contents = contents      # {path: Content} of the small files
         self.step_count = step_count
 
 
@@ -210,14 +218,25 @@ class Changes:
     def __init__(self):
         self.steps = []
         self.keeper = Keeper()
+        self.memory = Memory()
+        self.snapshots = Snapshots()
+        # Numbers go on where the last project8 stopped, so that step 12 is the
+        # same one in Changes and in Snapshots
+        self.first = self.snapshots.last_number() + 1
         self.open = []                # Before, for commands still running
         self.missed = set()           # folders where commands could not be recorded
+
+    def close(self):
+        self.snapshots.close()                   # first: it may still read second names
+        self.keeper.close()
 
     # Recording --------------------------------------------------------
 
     def begin(self, line, folder):
         """Call just before a command starts. None: it can't be recorded."""
         folder = Path(folder)
+        if self.snapshots.is_workspace(folder):
+            return None                          # compare shows what happened there
         files, deep = None, True
         if not str(folder).startswith("\\\\"):   # Linux and network folders are too slow
             files = scan(folder, True, LIMIT)
@@ -230,7 +249,7 @@ class Changes:
             links = self.keeper.keep(files, self._in_use())
         except OSError:                          # no room for our folder: go without
             links = {}
-        before = Before(line, folder, deep, files, links, len(self.steps))
+        before = Before(line, folder, deep, files, links, self.memory.read(files), len(self.steps))
         self.open.append(before)
         return before
 
@@ -239,6 +258,8 @@ class Changes:
         for step in self.steps:
             for change in step.changes:
                 links.update(link for _, _, link in change.kept or () if link)
+                if isinstance(change.old, tuple):
+                    links.add(change.old[0])
         return links
 
     def end(self, before, told=()):
@@ -257,7 +278,8 @@ class Changes:
                      and not any(change.kind == known.kind and _inside(change.path, known.path)
                                  for known in told)]
         note = "" if before.deep else "big folder: top level only"
-        return self.add(before.line, before.folder, [*told, *found], note)
+        seen = None if after is None else (before.files, after, before.deep)
+        return self.add(before.line, before.folder, [*told, *found], note, seen)
 
     @staticmethod
     def _compare(before, after):
@@ -274,25 +296,92 @@ class Changes:
             # A folder we didn't look into can't be brought back
             is_dir = seen.is_dir and not seen.closed and before.deep
             inside.setdefault(top, []).append((Path(path), is_dir, before.links.get(path)))
-        found = [Change("removed", top, kept=kept) for top, kept in inside.items()]
+        found = [Change("removed", top, kept=kept, old=before.contents)
+                 for top, kept in inside.items()]
+        Changes._find_renamed(found, added)
         found += [Change("added", path) for path in sorted(added)
                   if os.path.dirname(path) not in new]
-        found += [Change("changed", path) for path, seen in before.files.items()
+        found += [Change("changed", path, old=Changes._old_content(before, path))
+                  for path, seen in before.files.items()
                   if path in after and seen.look != after[path].look]
         return found
 
-    def add(self, line, folder, changes, note=""):
+    @staticmethod
+    def _old_content(before, path):
+        if path in before.contents:
+            return before.contents[path]
+        link = before.links.get(path)            # some programs write a new file and
+        try:                                     # swap it in: then the link is the old one
+            if link and look_of(link) == before.files[path].look:
+                return link, None
+        except OSError:
+            pass
+        return None
+
+    @staticmethod
+    def _find_renamed(removed, added):
+        """Windows gives each file a number that stays when it gets another name.
+        The second name of a removed file still knows it."""
+        links = {path: (change, link) for change in removed
+                 for path, _, link in change.kept if link}
+        if not links or not added or len(added) > LIMIT:
+            return
+        numbers = {}
+        for path in added:
+            try:
+                numbers[os.stat(path).st_ino] = path
+            except OSError:
+                continue
+        for path, (change, link) in links.items():
+            try:
+                new = numbers.get(os.stat(link).st_ino)
+            except OSError:
+                continue
+            if new:
+                change.renamed[str(path)] = new
+
+    def add(self, line, folder, changes, note="", seen=None):
+        """seen: the scans before and after, and if they were deep. Commands of
+        project8 itself have none: they know exactly what they did."""
+        changes = [real for change in changes if (real := self._outside(change))]
         if not changes:
             return None
+        if self.snapshots.is_workspace(folder):         # typed there, but it did more
+            folder, seen = changes[0].path.parent, None
         for change in changes:
             # Reverting a revert puts the first one in effect again, and so on
             undone, reverted = change.undoes, True
             while undone is not None:
                 undone.reverted = reverted
                 undone, reverted = undone.undoes, not reverted
-        step = Step(len(self.steps) + 1, line, folder, changes, note)
+        step = Step(self.first + len(self.steps), line, folder, changes, note)
         self.steps.append(step)
+        self.snapshots.save(step, *self._lists(step.folder, seen))
         return step
+
+    def _outside(self, change):
+        """What this change means for your real files: None if it was all in the
+        copy of a snapshot. A file moved out of a copy is new."""
+        inside = [self.snapshots.is_workspace(place) for place in change.places()]
+        if all(inside):
+            return None
+        if change.kind == "moved" and inside[0]:
+            return Change("added", change.to)
+        return change
+
+    @staticmethod
+    def _lists(folder, seen):
+        """What was in the folder before and after, for the snapshot."""
+        if seen is None:
+            if str(folder).startswith("\\\\"):
+                return None, None
+            after, deep = scan(folder, True, LIMIT), True
+            if after is None:
+                after, deep = scan(folder, False, LIMIT), False
+            return None, None if after is None else (tree_of(folder, after, deep), deep)
+        before, after, deep = seen
+        deep = deep and len(after) <= 2 * LIMIT
+        return ((tree_of(folder, before, deep), deep), (tree_of(folder, after, deep), deep))
 
     # Reverting --------------------------------------------------------
 
@@ -304,15 +393,16 @@ class Changes:
             if not match:
                 raise ValueError(f"'{text}' is not a step, like 5 or 5-7")
             first, last = sorted((int(match[1]), int(match[2] or match[1])))
-            if first < 1 or last > len(self.steps):
-                raise ValueError(f"there is no step {first if first < 1 else last}"
-                                 " (type changes to see them)")
+            end = self.first + len(self.steps) - 1
+            if first < self.first or last > end:
+                raise ValueError(f"there is no step {last if last > end else first}"
+                                 " since project8 was opened (type changes to see them)")
             chosen.update(range(first, last + 1))
         return sorted(chosen)
 
     def can_revert(self, numbers):
         """What can be taken back in these steps, newest first: [(step, change)]."""
-        steps = [self.steps[number - 1] for number in numbers]
+        steps = [self.steps[number - self.first] for number in numbers]
         in_steps = {id(change) for step in steps for change in step.changes}
         return [(step, change) for step in reversed(steps) for change in reversed(step.changes)
                 if change.possible() and not change.reverted
@@ -327,7 +417,7 @@ class Changes:
         found, todo = list(pairs), list(pairs)
         while todo:
             step, change = todo.pop()
-            for later in self.steps[step.number:]:
+            for later in self.steps[step.number - self.first + 1:]:
                 for other in later.changes:
                     if id(other) not in taken and self._same_file(change, other):
                         taken.add(id(other))

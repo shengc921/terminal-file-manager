@@ -39,15 +39,15 @@ It looks like Windows File Explorer in dark mode, and every divider can be dragg
 
 `project8.exe` brings its own Python. Only to run or change the source code do you need Python yourself; see [For developers](#for-developers).
 
-**To install WSL**, open PowerShell as administrator, run this, and restart the computer. Then open Kali once from the Start menu to choose a user name and password.
+**To install WSL**, open PowerShell as administrator, run this, and restart the computer. Then open it once from the Start menu to choose a user name and password.
 
 ```powershell
-wsl --install -d kali-linux
+wsl --install
 ```
 
-Kali is what project8 was developed with. `wsl --install` alone gives you Ubuntu, which should work too, but hasn't been tested.
+This gives you Ubuntu, which should work but hasn't been tested. project8 was developed with Kali: `wsl --install -d kali-linux`. project8 uses your default Linux.
 
-**Tools inside Linux.** A new Kali has very few tools. For CTFs, these are a good start. Type them in a Linux tab; the password stays invisible while you type it.
+**Tools inside Linux.** A new Linux has few tools. These are a good start for looking into files. Type them in a Linux tab; the password stays invisible while you type it.
 
 ```bash
 sudo apt update
@@ -80,27 +80,43 @@ powershell -ExecutionPolicy Bypass -File files\install.ps1
 
 ### 1. Which terminal am I in?
 
-The name on the tab tells you. Click **+** next to the tabs to open another one.
+The name on the tab tells you. Click **+** next to the tabs to open another one: Linux, or project8 if you don't have WSL. Right-click **+** to choose.
 
 | Tab | What it is | Use it for |
 |---|---|---|
 | **Linux** | The real bash of your WSL. project8 starts with it. | Almost everything |
 | **project8** | project8's own terminal. Type `help` in it for all its commands. | Results as clickable tabs, easy `vi` and `cat`, running Windows commands |
-| **PowerShell**, **Command Prompt** | The real Windows ones | Windows work, if you already know them |
 
 Each tab has its own folder, and the file list follows the tab you are in. `exit` or the x closes a tab; closing the last one closes project8.
 
 **What works where:**
 
-| | Linux | project8 | PowerShell, Command Prompt |
-|---|---|---|---|
-| File list follows `cd` | ✓ | ✓ | ✓ |
-| `@` for the selected files | ✓ | ✓ | |
-| `changes`, `revert` | ✓ | ✓ | |
-| `trash`, `restore`, `web`, `app` | ✓ | ✓ | |
-| `rm` goes to the Recycle Bin | ✓ on Windows drives | ✓ | |
-| `{1..5}`, `&&`, vim, gdb, nc, ssh | ✓ | | some |
-| `find` and `ls *.pdf` open as tabs | | ✓ | |
+| | Linux | project8 |
+|---|---|---|
+| File list follows `cd` | ✓ | ✓ |
+| `@` for the selected files | ✓ | ✓ |
+| `changes`, `snapshots`, `revert` | ✓ | ✓ |
+| `trash`, `restore`, `web`, `app` | ✓ | ✓ |
+| `rm` goes to the Recycle Bin | ✓ on Windows drives | ✓ |
+| `{1..5}`, `&&`, vim, gdb, nc, ssh | ✓ | |
+| `find` and `ls *.pdf` open as tabs | | ✓ |
+
+**Why are there two?** For everyday work you need only one: Linux if you have WSL, otherwise project8. Each can do something the other can't:
+
+- **Linux** is a separate system. WSL runs a real Linux, with its own kernel, programs and files, in a small virtual machine inside Windows. project8 only shows its screen and sends it your keys. So everything that works in Linux works there, but Linux knows nothing about the project8 window.
+- **project8** is not a system. It is a part of this program that reads what you type and does the work itself: `cp`, `mv` or `find` there are project8's own code. So it can open results as tabs, and it works on a computer without WSL. But you can't type into a program that runs in it, so no vim, gdb or nc.
+
+**And PowerShell or Command Prompt?** They have no tab of their own, because project8 could not save your files before each command there. Windows commands (`dir`, `python x.py`, a `.bat`) work in a project8 tab, one at a time and with snapshots. To type into the real ones, run `powershell.exe` or `cmd.exe` in a Linux tab and `exit` when you are done. In `changes`, all you did in there counts as one step.
+
+**How the two work together:**
+
+- *In a Linux tab*, project8 adds a few commands to bash when it starts: `changes`, `snapshots`, `revert`, `trash`, `restore`, `web`, `app`, `@`, and an `rm` that uses the Recycle Bin. These send a message to the project8 window, which does the work. This changes nothing in your Linux itself.
+- *In a project8 tab*, a command that neither project8 nor Windows knows, like `file` or `strings`, is run in Linux, and its output comes back to the tab.
+- *The buttons* (New, Copy, Delete ...) type their command in a project8 tab, also while you look at Linux. A Linux tab may be busy with vim or gdb, and then the text would end up in there. That is why a project8 tab can appear by itself.
+
+**Why not make them one?** Someone without WSL would then have no terminal at all, and the buttons would stop working whenever a program runs in Linux.
+
+**Where the files are:** Linux sees your C: drive as `/mnt/c`, so `C:\Users\me\a.txt` is `/mnt/c/Users/me/a.txt`. It is the same file, not a copy. Linux's own files, such as `/home`, are under **Linux** in the sidebar. There `rm` deletes for good, and `changes` and `snapshots` don't record anything.
 
 ### 2. Find folders and files
 
@@ -198,10 +214,45 @@ Files that were added go to the Recycle Bin, removed ones come back, and moved o
 
 Good to know:
 
-- **What is inside a file is not kept.** A *changed* file is shown, but can't be taken back. Use Git for that.
+- **What was inside a changed file is not taken back.** For that, use [snapshots](#old-versions-of-files-snapshots).
 - Steps can rely on each other. If you made `a.txt`, renamed it to `b.txt` and deleted it, `revert` on the first step takes back all three, newest first. They are in the list before you answer y; steps about other files stay as they are.
 - project8 looks at the folder you are in and the ones inside it. If there are more than 2000 files, it only looks at the top level, so work in a project folder, not on the desktop.
-- The steps are forgotten when you close project8.
+- Only steps made since you opened project8 can be reverted. Snapshots stay.
+
+### Old versions of files: `snapshots`
+
+`snapshots` (or **...** → **Snapshots**) lists every command that changed files. Each one keeps its folder as it was.
+
+**Walk through the old folder:**
+
+1. **Double-click** a step. A tab opens with the whole folder at that moment; double-click folders to go in, Backspace goes up.
+2. **Before** and **After** switch between just before and just after the command. Green is new, yellow is changed or renamed, red is removed.
+3. Select a file to compare it with now: red lines are gone since then, green lines are new.
+4. **Drag** a file or folder to the file list above, or use **Ctrl+C** and **Ctrl+V**. That puts a copy there. Nothing is replaced: if the name is taken, you get `a (before step 3).txt`.
+
+**Change something in it:**
+
+1. Click **Open terminal**. project8 copies the old folder and opens a terminal in it. This terminal goes with the snapshot's tab: `cd` moves through the snapshot, and the file list above stays in your real folder. You can also `cd` or `mv` out of it; from then on commands change your real files, and `cd` alone goes back. A real file you `mv` into the copy goes back to your real folder when the copy is closed.
+2. Work in it as you like. Your real files stay as they are, unless you type their full path.
+3. `compare` lists what you changed in the copy and shows it in colour; `compare a.txt` shows one file, then and now. `changes`, `snapshots` and `revert` don't work here: they are for your real files.
+4. Type a name and click **Save as new snapshot**. It is added to the list with a ★, and the step it came from stays as it was. If you close the tab without saving, project8 asks first.
+
+This is a copy, not a virtual machine: programs you run there can still reach the rest of your computer. Don't use it for programs you don't trust.
+
+In the list itself, the small arrow shows only the files that command changed. Ctrl+C on a step copies those in one folder, placed as they were.
+
+There, the right column says what became of each file: *Same as now*, *Different*, *Renamed to ...* or *Gone*.
+
+**Bookmark** keeps a step for good, and you can give it a name. Without one, the last 100 commands that changed files are kept, also after you close project8.
+
+Good to know:
+
+- A step does not store the whole folder: only a list of its files, and the old content of what changed. The same content is stored once, however many steps have it. If you change one outside project8 later, its old content is gone, and it is grey in the old folder (*Not kept*). A snapshot you saved yourself holds everything in it up to 5 MB per file.
+- In a folder with more than 2000 files, only its top level can be opened.
+- Only commands in project8's terminals count. If you edit a file in VS Code, project8 has the version it had just before your next command, not those in between.
+- Files over 5 MB are not kept, and the list says so. All snapshots together take at most 500 MB; then the oldest go, but never a bookmark.
+- In a folder with more than about 700 files, the first commands start up to 2.5 seconds later, while project8 reads the files. Until it has read them all, some may be missing: *not kept*.
+- The old versions are in `%LOCALAPPDATA%\project8\snapshots`, also of files you deleted. To erase them all, close project8 and delete that folder.
 
 ### 8. Read and edit files
 
@@ -226,13 +277,14 @@ Good to know:
 
 ### 10. Programs and websites inside the window
 
-The area under the file list holds windows of your other programs: Chrome, VS Code, Notepad, Claude ... One tab is one window. There are four ways to get one in:
+The area under the file list holds windows of your other programs: Chrome, VS Code, Notepad, Claude ... One tab is one window. There are five ways to get one in:
 
 | Do this | What happens |
 |---|---|
 | Double-click a file, or **Open** | It opens in its Windows app, and that window comes into a tab |
 | Drag a window by its title bar onto the area | It gets a tab when you let go |
-| **+** at the bottom left | Choose an open window, or start a program |
+| **+** at the bottom left | Your default browser opens, on its own start page |
+| Right-click **+** | Choose an open window, or start another program |
 | `app chrome`, `app vscode`, `app notepad` | An open window of that program, or a new one. Again: the next window |
 
 - The window moves and resizes with its tab.
@@ -244,6 +296,7 @@ The area under the file list holds windows of your other programs: Chrome, VS Co
 
 | Type | What opens |
 |---|---|
+| `web` | Your browser's start page, like **+** |
 | `web cyberchef` | CyberChef |
 | `web example.com` | That address |
 | `web what is rot13` | A Google search |
@@ -284,6 +337,8 @@ These are project8's own, and work in Linux and project8 tabs:
 | Command | What it does |
 |---|---|
 | `changes` | Lists what each command did to files |
+| `snapshots` | Opens folders as they were before a command |
+| `compare [file]` | In a snapshot's terminal: what you changed there |
 | `revert 5`, `revert 5-10`, `revert` | Takes back a step, several, or lets you choose from all |
 | `trash`, `trash word` | Opens the Recycle Bin, or only names with that word |
 | `restore name`, `restore 2026-12-20` | Puts back a file, or a whole day |
@@ -316,7 +371,7 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | F2, Delete | Rename, delete |
 | Tab | Complete a command (`histo` → `history`), file or folder name. If several fit, it lists them: at once in a project8 tab, on the second Tab in Linux. |
 | ↑ ↓ | Go through past commands |
-| Shift+Page Up / Page Down | Scroll in a Linux, PowerShell or Command Prompt tab |
+| Shift+Page Up / Page Down | Scroll in a Linux tab |
 | Ctrl+S | Save and close in project8's `vi` |
 | Esc | Go from a tab below back to the project8 terminal |
 
@@ -327,8 +382,8 @@ In Linux, all other commands are the normal ones. A project8 terminal has its ow
 | `command not found` in Linux | It isn't installed: `sudo apt install name`. If apt can't find it, run `sudo apt update` first. |
 | The password doesn't show while typing | That is normal in Linux. Type it and press Enter. |
 | project8 starts with a `project8` tab, not Linux | WSL isn't installed. See [What you need](#what-you-need). |
-| `nothing to take back there` | The step was already reverted, or only changed what is inside files. |
-| A change is missing in `changes` | It was made in PowerShell or Command Prompt, inside Linux (outside `/mnt`), or deep in a folder with more than 2000 files. |
+| `nothing to take back there` | The step was already reverted, or only changed what is inside files: see `snapshots`. |
+| A change is missing in `changes` | It was made inside Linux (outside `/mnt`), or deep in a folder with more than 2000 files. |
 | `needs administrator rights` | See [part 13](#13-protected-folders-administrator). |
 | Nothing happens when you type | A program or a `revert` is still waiting. Press Ctrl+C. |
 | The shortcut stopped working | Run `files\install.ps1` again, see [Install and open](#install-and-open). |
@@ -361,6 +416,8 @@ The code is in the folder `source`. Run the commands below in that folder. To re
 | `shell_icons.py` | Asks Windows for file icons and type names |
 | `changes.py` | Records what each command did to files, and takes it back |
 | `revert.py` | `changes`, `revert` and their tabs |
+| `snapshots.py` `snapshot_tab.py` | Keeps old versions of files / the Snapshots tab |
+| `old_folder.py` `snapshot_folder.py` | Puts an old folder together, and copies to work in / its tab |
 | `recycle_bin.py` | The Recycle Bin: day folders, its tab, Restore |
 | `admin.py` | Restart as administrator |
 | `one_window.py` | Brings the open window to the front instead of opening a second |
@@ -407,15 +464,15 @@ This takes about 15 seconds and makes the folder `project8-app`, the zip `source
 
 ### Tests
 
-After changing something, run this in the project folder. It takes about two minutes.
+After changing something, run this in the folder `source`. It takes about a minute.
 
 ```powershell
-python -m unittest discover tests
+python tests/run.py
 ```
 
-`OK` at the end means everything works. A project8 window opens and works by itself; it moves the mouse too, so don't use the mouse, the keyboard or the clipboard meanwhile. Run one part with `-p`, for example `python -m unittest discover tests -p test_linux.py`.
+`OK` at the end means everything works. The windows open on a desktop you don't see, so you can keep working. Tests that need the real mouse or clipboard are left out; `python tests/run.py --all` runs those too, on your screen, so don't touch anything meanwhile. One part on your screen: `python -m unittest discover tests -p test_linux.py`.
 
-The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes` and `revert`, the clipboard, dragging and programs in tabs.
+The tests use their own temporary folder, never your files. They cover the terminals, the Recycle Bin, `changes`, `revert` and `snapshots`, the clipboard, dragging and programs in tabs.
 
 ### Things you may want to change
 

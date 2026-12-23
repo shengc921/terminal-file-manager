@@ -14,7 +14,8 @@ GROUPS = [
         "real_terminal.py", "screen.py", "console.py", "terminal_tabs.py", "linux_start.sh",
         "wsl_bridge.py", "running.py", "ports.py", "completion.py"]),
     ("Undo and Recycle Bin", [
-        "changes.py", "revert.py", "recycle_bin.py"]),
+        "changes.py", "revert.py", "snapshots.py", "snapshot_tab.py", "old_folder.py", "snapshot_folder.py",
+        "recycle_bin.py"]),
     ("Clipboard and dragging", [
         "file_clipboard.py", "file_drag.py", "move_drag.py", "com.py"]),
     ("Other programs in tabs", [
@@ -27,8 +28,8 @@ GROUPS = [
         "build/launcher.c", "build/build.py", "build/one_file.py", "build/project8.rc",
         "build/project8.manifest", "install.ps1"]),
     ("Tests", [
-        "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
-        "tests/test_linux.py", "tests/test_clipboard.py", "tests/test_drag.py",
+        "tests/run.py", "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
+        "tests/test_linux.py", "tests/test_snapshots.py", "tests/test_clipboard.py", "tests/test_drag.py",
         "tests/test_apps.py", "tests/other_program.ps1"]),
 ]
 LANGUAGES = {".py": "python", ".c": "c", ".rc": "c", ".manifest": "xml", ".ps1": "powershell",

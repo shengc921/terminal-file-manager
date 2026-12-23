@@ -1,6 +1,6 @@
 # project8: all source code
 
-A file manager and terminal for Windows that share one folder. 43 files, 10,804 lines.
+A file manager and terminal for Windows that share one folder. 49 files, 13,917 lines.
 
 This file is for reading. The separate files are in the folder `source`.
 
@@ -8,44 +8,48 @@ This file is for reading. The separate files are in the folder `source`.
 
 **Start here**
 
-- `GUI-interface.py` (743 lines): The program itself: the window, the file list, and what connects the parts
-- `cli_interface.py` (1801 lines): A cmd-style terminal that shares its current folder with the GUI
-- `unix_commands.py` (692 lines): Linux-style commands for the project8 terminal, like the ones in WSL
+- `GUI-interface.py` (782 lines): The program itself: the window, the file list, and what connects the parts
+- `cli_interface.py` (1843 lines): A cmd-style terminal that shares its current folder with the GUI
+- `unix_commands.py` (695 lines): Linux-style commands for the project8 terminal, like the ones in WSL
 
 **Real terminal**
 
-- `real_terminal.py` (571 lines): A real terminal in a tab
+- `real_terminal.py` (569 lines): A real terminal in a tab, with the bash of your Linux (WSL)
 - `screen.py` (412 lines): The screen of a real terminal, without any window
 - `console.py` (182 lines): Runs a program in a real Windows console (ConPTY, which Windows Terminal uses too)
-- `terminal_tabs.py` (203 lines): The terminals, one tab each
-- `linux_start.sh` (150 lines): Runs when a Linux tab starts: prompt, folder sharing and Tab
-- `wsl_bridge.py` (183 lines): Run Linux commands in WSL (your kali-linux) from the project8 terminal
+- `terminal_tabs.py` (233 lines): The terminals, one tab each
+- `linux_start.sh` (156 lines): Runs when a Linux tab starts: prompt, folder sharing and Tab
+- `wsl_bridge.py` (195 lines): Run Linux commands in WSL (your default Linux) from the project8 terminal
 - `running.py` (161 lines): One command that is running outside the terminal (cmd.exe, or Linux via WSL)
 - `ports.py` (63 lines): Finds out whether a running command is a server
 - `completion.py` (101 lines): What Tab can fill in in a project8 terminal
 
 **Undo and Recycle Bin**
 
-- `changes.py` (377 lines): Which files each command added, removed or moved, so that it can be undone
-- `revert.py` (324 lines): The commands changes and revert , and their tabs under the file list
-- `recycle_bin.py` (413 lines): The Windows Recycle Bin, with one folder per day
+- `changes.py` (467 lines): Which files each command added, removed or moved, so that it can be undone
+- `revert.py` (328 lines): The commands changes and revert , and their tabs under the file list
+- `snapshots.py` (635 lines): Snapshots
+- `snapshot_tab.py` (438 lines): The Snapshots tab
+- `old_folder.py` (340 lines): A folder as it was
+- `snapshot_folder.py` (495 lines): A tab with the folder of a snapshot, to walk through like the file list
+- `recycle_bin.py` (417 lines): The Windows Recycle Bin, with one folder per day
 
 **Clipboard and dragging**
 
 - `file_clipboard.py` (142 lines): Files on the Windows clipboard, shared with File Explorer and other programs
 - `file_drag.py` (139 lines): Drag files between project8 and other programs
-- `move_drag.py` (179 lines): Drag a file or folder onto another folder inside project8
+- `move_drag.py` (186 lines): Drag a file or folder onto another folder inside project8
 - `com.py` (71 lines): Talking to Windows' COM objects, used for dragging files
 
 **Other programs in tabs**
 
-- `app_tab.py` (328 lines): A tab that holds the window of another program
+- `app_tab.py` (332 lines): A tab that holds the window of another program
 - `app_windows.py` (319 lines): The windows of other programs
-- `websites.py` (44 lines): The command web 
+- `websites.py` (51 lines): The command web 
 
 **Window and look**
 
-- `gui_chrome.py` (731 lines): Explorer-style toolbar and sidebar for the project8 file list
+- `gui_chrome.py` (739 lines): Explorer-style toolbar and sidebar for the project8 file list
 - `address_bar.py` (128 lines): The address bar
 - `theme.py` (366 lines): The look of project8
 - `shell_icons.py` (123 lines): The icons and type names Windows itself uses
@@ -59,21 +63,23 @@ This file is for reading. The separate files are in the folder `source`.
 **Making project8.exe**
 
 - `build/launcher.c` (53 lines): The program project8.exe: loads Python and starts project8
-- `build/build.py` (142 lines): Makes project8.exe
-- `build/one_file.py` (80 lines): Puts all source code into one file to read or share
+- `build/build.py` (154 lines): Makes project8.exe
+- `build/one_file.py` (81 lines): Puts all source code into one file to read or share
 - `build/project8.rc` (25 lines): Icon and version of project8.exe
 - `build/project8.manifest` (18 lines): Windows settings of project8.exe
 - `install.ps1` (74 lines): Adds project8 to the Start menu and the desktop
 
 **Tests**
 
-- `tests/helper.py` (193 lines): What the tests share
+- `tests/run.py` (105 lines): Runs the tests without disturbing you
+- `tests/helper.py` (209 lines): What the tests share
 - `tests/test_screen.py` (52 lines): screen.py
-- `tests/test_terminal.py` (169 lines): The project8 terminal
-- `tests/test_linux.py` (72 lines): The Linux tab
+- `tests/test_terminal.py` (208 lines): The project8 terminal
+- `tests/test_linux.py` (91 lines): The Linux tab
+- `tests/test_snapshots.py` (716 lines): The Snapshots tab
 - `tests/test_clipboard.py` (160 lines): Copy and paste files between project8 and Windows
 - `tests/test_drag.py` (244 lines): Dragging files onto folders, and between project8 and another program
-- `tests/test_apps.py` (277 lines): Windows of other programs in a tab
+- `tests/test_apps.py` (320 lines): Windows of other programs in a tab
 - `tests/other_program.ps1` (24 lines): A second program for the clipboard and drag tests
 
 ## Start here
@@ -104,6 +110,8 @@ from file_clipboard import FileClipboard
 from file_drag import DropTarget, drag_out
 from gui_chrome import ExplorerChrome, standard_folder
 from move_drag import MoveDrag
+from snapshot_folder import FolderView
+from snapshot_tab import SnapshotView
 from theme import px
 
 
@@ -117,7 +125,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         desktop = standard_folder("Desktop")
         self.current_path = desktop if desktop.is_dir() else Path.home()
 
-        self.terminal = None         # the TerminalPane being shown, once it is built
+        self.terminal = None         # the one the file list goes with, once it is built
         self.changes = Changes()     # what each command did, for revert
         self.reverting = None        # the Revert being chosen or answered (revert.py)
         self.terminals = None        # all of them (TerminalTabs)
@@ -381,17 +389,18 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         menu = tk.Menu(self.result_bar, tearoff=0)
         menu.configure(postcommand=lambda: self.app_menu(menu))
         plus = theme.IconButton(
-            self.result_bar, "new", "Put a program or a web page here",
-            lambda: menu.tk_popup(plus.winfo_rootx(), plus.winfo_rooty() + plus.winfo_height()),
-            look="List")
+            self.result_bar, "new", "Open your browser here (right-click: other programs)",
+            self.open_browser, look="List")
+        for part in (plus, plus.face):
+            part.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
         plus.pack(side="left", padx=(0, px(4)))
 
         self.result_body = tk.Frame(frame, bg=theme.LIST)
         self.result_body.pack(fill="both", expand=True)
         self.result_placeholder = tk.Label(
             self.result_body,
-            text="Drag any window here by its title bar, or use the + button\n"
-                 "Files you open and websites (web cyberchef) come here too",
+            text="Drag any window here by its title bar, or click + for your browser\n"
+                 "Files you open come here too. Right-click + for other programs",
             bg=theme.LIST, fg=theme.FAINT, font=theme.UI,
         )
         self.result_placeholder.pack(expand=True)
@@ -451,6 +460,32 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         tab["frame"].show()
         self.select_result_tab(tab)
 
+    def open_snapshots(self):
+        """The Snapshots tab. It keeps itself up to date."""
+        tab = self.tab_of(SnapshotView)
+        if tab is None:
+            view = SnapshotView(self.result_body, self)
+            tab = self.add_result_tab("Snapshots", view, view.tree)
+        self.select_result_tab(tab)
+
+    def open_snapshot(self, step, entry=None):
+        """A tab with the folder of this step. entry: the file to show in it."""
+        tab = next((tab for tab in self.result_tabs if isinstance(tab["frame"], FolderView)
+                    and tab["frame"].step is step), None)
+        if tab is None:
+            view = FolderView(self.result_body, self, step)
+            tab = self.add_result_tab(view.title(), view, view.tree)
+        self.select_result_tab(tab)
+        place = entry and (entry.to if tab["frame"].old.after and entry.to else entry.path)
+        if place and place.is_relative_to(step.folder):
+            name = str(place.relative_to(step.folder))
+            tab["frame"].go_to(os.path.dirname(name), name)
+
+    def show_view(self, view):
+        tab = next((tab for tab in self.result_tabs if tab["frame"] is view), None)
+        if tab is not None:
+            self.select_result_tab(tab)
+
     def refresh_changes(self):
         """After a command that did something, if the tab is open."""
         tab = self.tab_of(revert.ChangesView)
@@ -482,7 +517,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         tab = {"title": title, "frame": frame, "tree": tree, "tall": False}
         tab["button"] = theme.TabButton(
             self.result_bar, title, on_click=lambda: self.select_result_tab(tab),
-            on_close=lambda: self.close_result_tab(tab))
+            on_close=lambda: self.ask_to_close(tab))
         tab["button"].pack(side="left", padx=(0, px(4)))
         self.result_tabs.append(tab)
         return tab
@@ -496,6 +531,11 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         for t in self.result_tabs:
             t["button"].set_active(t is tab)
         self.fit_results()
+
+    def ask_to_close(self, tab):
+        may_close = getattr(tab["frame"], "may_close", None)
+        if may_close is None or may_close():
+            self.close_result_tab(tab)
 
     def close_result_tab(self, tab):
         if self.sel_source is tab["tree"]:
@@ -665,7 +705,8 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         """To another program. The file follows the mouse until the button is let go. The window
         waits meanwhile; programs in the terminals go on."""
         self.moving = None
-        self.set_sel_source(tree)     # Windows keeps the click, so do its work here
+        if not hasattr(tree, "dragged"):
+            self.set_sel_source(tree)     # Windows keeps the click, so do its work here
         self.drop_target.closed_for_now = True
         try:
             copied = drag_out(self.root.winfo_id(), path)
@@ -682,8 +723,12 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
             name, x, y = self.drag_name
             if max(abs(event.x - x), abs(event.y - y)) > px(5):      # not just a shaky click
                 self.drag_name = None
-                tree, path = event.widget, Path(name)
-                self.moving = MoveDrag(self, path, lambda: self.take_out(tree, path))
+                tree = event.widget
+                from_snapshot = getattr(tree, "dragged", None)
+                path = from_snapshot(name) if from_snapshot else Path(name)
+                if path is not None:
+                    self.moving = MoveDrag(self, path, lambda: self.take_out(tree, path),
+                                           copy=from_snapshot is not None)
             return "break"
         if self.moving is not None:
             return "break"
@@ -703,7 +748,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
             moving, self.moving = self.moving, None
             folder = moving.drop(event.x_root, event.y_root)
             if folder is not None:
-                self.bring_here([moving.path], cut=True, folder=folder)
+                self.bring_here([moving.path], cut=not moving.copy, folder=folder)
         if self.autoscroll_job is not None:
             self.root.after_cancel(self.autoscroll_job)
             self.autoscroll_job = None
@@ -818,7 +863,7 @@ def main():
         app.load_directory(folder)   # where the old window was
     # The right half of the same window. It starts with a real Linux terminal,
     # or project8's own one if WSL isn't installed.
-    TerminalTabs(root, app, "linux" if wsl_bridge.wsl_available() else None)
+    TerminalTabs(root, app, wsl_bridge.wsl_available())
     root.mainloop()
 
 
@@ -838,7 +883,7 @@ Built-in commands (handled here, so they can talk to the GUI):
                  in a tab in the file list and turn yellow in its list
     find <name>  search this folder and the ones inside it, e.g.  find *.pdf
                  (results open in a tab in the file list)
-    web <site>   open a website in your browser, in a tab under the file list, e.g.
+    web [site]   open your browser, or a website in it, in a tab under the file list:
                  web cyberchef   web example.com   web what is rot13
     app <name>   put the window of a program in a tab under the file list, e.g.
                  app chrome   app vscode   app notepad   (again: another window)
@@ -852,6 +897,9 @@ Built-in commands (handled here, so they can talk to the GUI):
     restore <name>       put a deleted file back where it was (the newest one)
     restore 2026-12-19   ... or everything deleted that day
     changes      what each command added, removed or moved, in numbered steps
+    snapshots    folders as they were before the last 100 commands that changed
+                 files. Double-click one to walk through it and copy files out
+    compare [file]       in the terminal of a snapshot: what you changed there
     revert 5             take back step 5     (revert 5-10: steps 5 to 10)
                  then select the files in the Revert tab and answer y
     cat <file>   show a file in its own tab below (read-only)
@@ -879,15 +927,15 @@ Linux-style, like WSL (see unix_commands.py):
 Anything else is run by cmd.exe in the current folder (dir, echo,
 python script.py ...), and its output is printed here. Commands Windows
 doesn't have (file, strings, exiftool ...) run in Linux via WSL instead,
-and apt / sudo open their own Kali window, since they ask for a password.
+and apt / sudo open their own Linux window, since they ask for a password.
     linux <command>   always run in Linux, e.g.  linux echo hi | tr a-z A-Z
 
 Whatever a command prints shows in the Output tab below. Older output stays
 above it: scroll up, or use Past commands.
 
 + next to the terminal's tab opens another terminal. Each has its own folder,
-output and history. Linux, PowerShell and Command Prompt there are real
-terminals, for programs you type into: nc, gdb, ssh, vim, python ...
+output and history. A Linux tab (it needs WSL) is a real terminal, for programs
+you type into: nc, gdb, ssh, vim, python ...
 
 A command that runs longer than a second (a server, a long script, zip ...)
 moves to its own tab, so you can keep typing here. To stop it, click in its
@@ -905,6 +953,7 @@ import fnmatch
 import glob
 import os
 import shlex
+import shutil
 import re
 import time
 import tkinter as tk
@@ -919,11 +968,12 @@ import wsl_bridge
 from changes import Change
 from completion import ONLY_FOLDERS, PROGRAMS, words_for
 from recycle_bin import recycle
-from revert import RevertCommands
+from revert import NOT_HERE, RevertCommands
 from running import Running
+from snapshots import grab, same
 from theme import px
 from unix_commands import UNIX_COMMANDS, UnixCommands
-from websites import SITES, to_url
+from websites import to_url
 
 MAX_PROMPT = 40                   # longer folder paths are shortened in the prompt
 MAX_WRAP = 20_000                 # files with a longer line than this don't wrap
@@ -1091,9 +1141,11 @@ class TerminalPane(UnixCommands, RevertCommands):
         self.write("project8 terminal - type 'help' for built-in commands\n\n")
         self.show_prompt()
 
+    view = None                       # the tab of a snapshot, if this terminal works in its copy
+
     @property
     def cwd(self):
-        """This terminal's folder: the file list's, while it is shown."""
+        """This terminal's folder: the file list's, while they go together."""
         return self.app.current_path if self.app.terminal is self else self.folder
 
     def go_to(self, folder):
@@ -1605,15 +1657,16 @@ class TerminalPane(UnixCommands, RevertCommands):
             tab.encoding = "utf-8"
             data = content.encode("utf-8")
         is_new = not tab.path.exists()
+        old = None if is_new else grab(tab.path)
         try:
             tab.path.write_bytes(data)
         except OSError as err:
             messagebox.showerror("Save failed", str(err), parent=self.root)
             return False
 
-        if is_new:
+        if is_new or old is None or not same(old.name, data):
             self.app.changes.add(f"vi {quote_if_needed(tab.path.name)}", tab.path.parent,
-                                 [Change("added", tab.path)])
+                                 [Change("added" if is_new else "changed", tab.path, old=old)])
             self.app.refresh_changes()
         tab.text.edit_modified(False)
         self.update_tab_title(tab)
@@ -1677,7 +1730,7 @@ class TerminalPane(UnixCommands, RevertCommands):
         it isn't shown twice. both=True puts it in both places (used for
         rm's y/N question, which is answered up here).
         """
-        if tag == "error" and self.app.terminal not in (self, None):
+        if tag == "error" and self.app.terminals.active not in (self, None):
             self.unseen_error = s.strip()    # shown by finish_command instead
         self.last_line = s.strip() or self.last_line
         if self.capture_header is not None:
@@ -1907,9 +1960,11 @@ class TerminalPane(UnixCommands, RevertCommands):
             # deleted files). Done while still busy, so on_path_change
             # doesn't redraw the prompt in the middle of the output.
             self.app.load_directory(self.app.current_path)
+            if self.view is not None:
+                self.view.follow(self.cwd)
             # ls <pattern> / find: paint the matches yellow in the GUI
             if self.pending_highlight is not None:
-                count = self.app.highlight(self.pending_highlight)
+                count = (self.view or self.app).highlight(self.pending_highlight)
                 self.app.status_var.set(f"{self.app.count_text(count)} highlighted")
                 self.pending_highlight = None
         if self.unseen_error is not None:
@@ -1922,8 +1977,8 @@ class TerminalPane(UnixCommands, RevertCommands):
         if self.pending_answer is not None:
             self.text.mark_set("input_start", "end-1c")
             self.text.mark_set("insert", "end")
-            if self.app.terminal is not self:
-                self.came_from = self.app.terminal
+            if self.app.terminals.active is not self:
+                self.came_from = self.app.terminals.active
                 self.app.terminals.select(self)
             self.back_to_console()           # e.g. Delete in the GUI: answer here
             self.text.focus_force()
@@ -1945,7 +2000,7 @@ class TerminalPane(UnixCommands, RevertCommands):
             self.saved_input = None
         if self.came_from is not None and not self.command_queue:
             back, self.came_from = self.came_from, None      # answered: go back there
-            if back in self.app.terminals.items and self.app.terminal is self:
+            if back in self.app.terminals.items and self.app.terminals.active is self:
                 self.app.terminals.select(back)
                 self.app.status_var.set(said)
 
@@ -1985,6 +2040,20 @@ class TerminalPane(UnixCommands, RevertCommands):
             names.append(quote_if_needed(name))
         return " ".join(names)
 
+    def cmd_compare(self, rest):
+        """In a snapshot's terminal: what you changed in the copy."""
+        if self.view is None:
+            self.write("compare: this works in the terminal of a snapshot. Type snapshots,"
+                       " double-click a step and click Open terminal\n", "error")
+            return
+        names = self.split_names(rest)
+        try:
+            lines = self.view.show_changes(self.to_path(names[0]) if names else None)
+        except ValueError as err:
+            self.write(f"compare: {err}\n", "error")
+            return
+        self.write("".join(f"{line}\n" for line in lines))
+
     def run_builtin(self, line):
         """Handle our own commands. Returns False if it isn't one of them."""
         if not line:
@@ -2017,8 +2086,14 @@ class TerminalPane(UnixCommands, RevertCommands):
             self.app.open_bin(rest.strip('"'))
         elif word == "restore":
             self.cmd_restore(rest)
+        elif word in ("changes", "snapshots") and self.view is not None:
+            self.write(f"{word}: {NOT_HERE}\n", "error")
+        elif word == "compare" and (self.view is not None or not shutil.which("compare")):
+            self.cmd_compare(rest)
         elif word == "changes":
             self.cmd_changes()
+        elif word == "snapshots":
+            self.app.open_snapshots()
         elif word == "revert":
             self.cmd_revert(rest)
         elif word == "web":
@@ -2082,13 +2157,17 @@ class TerminalPane(UnixCommands, RevertCommands):
             quoted = " ".join(quote_if_needed(n) for n in names)
         return SEL_PATTERN.sub(lambda m: quoted, line)
 
+    def selected_paths(self):
+        """In the file list, or in the tab of this terminal's snapshot."""
+        return (self.view or self.app).selected_paths()
+
     def selected_names(self):
         """Names of the files selected in the GUI (the list clicked last:
         the top file list or a result tab). sub\\notes.pdf for things under
         this folder, the full path otherwise."""
         cwd = self.cwd
         return [str(p.relative_to(cwd)) if p.is_relative_to(cwd) else str(p)
-                for p in self.app.selected_paths()]
+                for p in self.selected_paths()]
 
     def split_names(self, rest):
         """Split 'a.txt "my notes.txt"' into names, quotes removed.
@@ -2229,13 +2308,17 @@ class TerminalPane(UnixCommands, RevertCommands):
         if not arg:
             # Plain cd: go to the top of the drive (C:\). pwd still prints
             # the folder, and cd ~ goes to your user folder.
-            arg = self.cwd.anchor
+            arg = self.cwd.anchor if self.view is None else self.view.work.folder
         elif re.fullmatch(r"[A-Za-z]:", arg):
             arg += "\\"                            # cd d:  ->  D:\
 
         target = Path.home() if arg == "~" else self.cwd / arg
         if target.is_dir():
+            was_in = self.view is not None and self.cwd.is_relative_to(self.view.work.folder)
             self.go_to(target)                    # the GUI follows from here
+            if was_in and not self.cwd.is_relative_to(self.view.work.folder):
+                self.write("You left the snapshot: commands here now change your real files."
+                           " Type  cd  to go back.\n", "dim")
         else:
             self.write("The system cannot find the path specified.\n", "error")
 
@@ -2261,9 +2344,10 @@ class TerminalPane(UnixCommands, RevertCommands):
         if sort_key is not None or "r" in letters:
             if sort_key not in ("name", "time", "size", "extension"):
                 sort_key = "name"
-            self.app.set_sort(sort_key, "r" in letters)
+            if self.view is None:            # a snapshot's tab keeps its own order
+                self.app.set_sort(sort_key, "r" in letters)
         view = options.get("format")
-        if view is not None:
+        if view is not None and self.view is None:
             self.app.set_view("long" if view in ("long", "verbose") else "list")
 
         folder = self.cwd
@@ -2271,7 +2355,8 @@ class TerminalPane(UnixCommands, RevertCommands):
             folder = (folder / pattern).resolve()      # ls sub  lists sub's contents
             pattern = ""
         try:
-            items = self.app.sort_items(list(folder.iterdir()))   # same order as the GUI
+            order = () if self.view is None else (sort_key or "name", "r" in letters)
+            items = self.app.sort_items(list(folder.iterdir()), *order)   # same as the GUI
         except PermissionError:
             self.write("Access is denied.\n", "error")
             return
@@ -2284,6 +2369,9 @@ class TerminalPane(UnixCommands, RevertCommands):
             # A pattern: list the matches in a tab in the file list
             # (bottom left) and light them up in its file list
             self.pending_highlight = items
+            if self.view is not None:        # its tab is there already
+                self.write("".join(f"{p.name}\n" for p in items))
+                return
             self.app.show_results(f"ls {pattern}", items, self.cwd)
             self.write(f"{self.app.count_text(len(items))} matched: "
                        "see the tab in the file list (bottom left)\n", "dim")
@@ -2319,7 +2407,7 @@ class TerminalPane(UnixCommands, RevertCommands):
         if not names:
             # A bare rm deletes what is selected in the file list
             # (top list or a result tab), e.g. after  ls *.txt
-            selected = self.app.selected_paths()
+            selected = self.selected_paths()
             if not selected:
                 self.write("usage: rm [-r] [-f] <files>   "
                            "(or select files in the file list, then just rm)\n", "error")
@@ -2379,17 +2467,16 @@ class TerminalPane(UnixCommands, RevertCommands):
         self.pending_answer = on_answer
 
     def cmd_web(self, rest):
-        if not rest:
-            self.write(f"usage: web <address, words to search, or {' / '.join(SITES)}>\n", "error")
-            return
         try:
-            self.app.open_web(to_url(rest))
+            self.app.open_web(to_url(rest) if rest else None)
         except OSError as err:
             self.write(f"web: {err.strerror or err}\n", "error")
 
     def mark_doomed(self, paths):
         """Paint the rows about to be deleted red in the GUI: in the top
         list and in every result tab."""
+        if self.view is not None:
+            self.view.highlight(paths, "doomed")
         trees = [self.app.tree] + [t["tree"] for t in self.app.result_tabs if t["tree"]]
         for tree in trees:
             first = None
@@ -2491,13 +2578,13 @@ class TerminalPane(UnixCommands, RevertCommands):
                 self.capture_header = f"{self.prompt_text()}{line}\n"   # show what runs
 
         if where == "linux-window":
-            # apt / sudo want a password: they get their own Kali window
+            # apt / sudo want a password: they get their own Linux window
             try:
                 shown = wsl_bridge.open_window(line, cwd)
             except OSError as err:
                 self.write(f"{err}\n", "error")
             else:
-                self.write(f"Opened a Kali window running:  {shown}\n"
+                self.write(f"Opened a Linux window running:  {shown}\n"
                            "Type your password there (it won't show as you type).\n", "dim")
             self.finish_command()
             return
@@ -2680,13 +2767,14 @@ from datetime import datetime
 from pathlib import Path
 
 from changes import Change
+from snapshots import grab
 from running import Running
 
 UNIX_COMMANDS = {"mv", "cp", "mkdir", "rmdir", "touch", "head", "tail",
                  "grep", "wc", "which", "open", "history", "stat", "zip", "unzip"}
 CORE_COMMANDS = {"cd", "chdir", "web", "ls", "pwd", "cls", "clear", "rm", "cat", "vi",
                  "vim", "nano", "find", "close", "help", "exit", "trash", "restore",
-                 "changes", "revert", "app"}
+                 "changes", "snapshots", "compare", "revert", "app"}
 
 PYTHON = str(Path(sys.base_prefix, "python.exe"))    # sys.executable may be project8.exe
 MAX_TEXT_SIZE = 20 * 1024 * 1024       # head/tail/grep skip files bigger than this
@@ -3003,6 +3091,8 @@ class UnixCommands:
                     if src.is_dir() and target.is_dir() and cmd == "cp":
                         # cp -r merges into it: only what isn't there yet is new
                         new = [target / part.relative_to(src) for part in src.rglob("*")]
+                        self.notes += [Change("changed", part, old=grab(part))
+                                       for part in new if part.is_file()]
                         new = [part for part in new if not part.exists() and part.parent.exists()]
                     elif src.is_dir() or target.is_dir():
                         raise OSError(f"'{self.shown(target)}' already exists "
@@ -3334,11 +3424,11 @@ class UnixCommands:
 ### real_terminal.py
 
 `````python
-"""A real terminal in a tab: Linux, PowerShell or Command Prompt. Everything
-works in it that works in Windows Terminal: vim, nano, gdb, nc, ssh, sudo,
-interactive Python.
+"""A real terminal in a tab, with the bash of your Linux (WSL). Everything works
+in it that works in Windows Terminal: vim, nano, gdb, nc, ssh, sudo, interactive
+Python.
 
-    console.py   runs the shell
+    console.py   runs bash
     screen.py    works out what its screen looks like
     this file    shows that screen, and sends it what you type
 
@@ -3349,6 +3439,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import tempfile
 import time
 import tkinter as tk
@@ -3367,15 +3458,11 @@ from theme import px
 HISTORY_LINES = 10_000            # kept above the screen
 FRAME = 15                        # milliseconds between looking for new output
 WORK = 0.03                       # seconds of output handled at a time
-FOR_US = {"app", "changes", "trash", "restore", "web"}     # linux_start.sh sends these on
+FOR_US = {"app", "changes", "compare", "snapshots", "trash", "restore", "web"}   # linux_start.sh sends these on
 # An @ on its own, not in quotes: the selected files. me@host is left alone.
 AT = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|(?P<at>(?<!\S)@(?![^\s;|&)]))""", re.DOTALL)
 OWN_FOLDERS = re.compile(r"[A-Za-z]:\\|\\\\wsl(\.localhost|\$)\\", re.IGNORECASE)
 
-POWERSHELL_PROMPT = (
-    "$p8 = $function:prompt; function global:prompt { [char]27 + ']9;9;' + $PWD.ProviderPath"
-    " + [char]27 + '\\' + (& $p8) }")
-SHELLS = {"linux": "Linux", "powershell": "PowerShell", "cmd": "Command Prompt"}
 
 # The Escape key, sent so that the next letter isn't taken for Alt+letter
 ESCAPE = "\x1b[27;1;27;1;0;1_\x1b[27;1;27;0;0;1_"
@@ -3414,11 +3501,11 @@ def key_codes(key, letter, state, app_arrows):
 
 class RealTerminal:
     real = True                       # not a TerminalPane
+    view = None                       # the tab of a snapshot, if this terminal works in its copy
 
-    def __init__(self, root, app, top, shell):
+    def __init__(self, root, app, top):
         self.root = root
         self.app = app
-        self.shell = shell
         self.folder = app.current_path    # where it is while not shown
         self.visited = []                 # for the Back and Forward buttons
         self.undone = []
@@ -3464,17 +3551,14 @@ class RealTerminal:
 
     def command(self):
         """(command line, folder to start in, extra environment)"""
-        folder = str(self.folder)
-        if self.shell == "linux":
-            script = wsl_bridge.linux_path(str(Path(__file__).with_name("linux_start.sh")))
-            place = wsl_bridge.linux_path(folder)
-            self.talk = Path(tempfile.mkdtemp(prefix="project8-"))
-            # WSLENV: which variables Linux gets (/p: as a Linux path)
-            return (f'wsl.exe --cd "{place}" -e bash --rcfile "{script}"', Path.home(),
-                    {"P8_DIR": str(self.talk), "WSLENV": "P8_DIR/p"})
-        if self.shell == "powershell":
-            return f'powershell.exe -NoLogo -NoExit -Command "{POWERSHELL_PROMPT}"', folder, {}
-        return "cmd.exe", folder, {"PROMPT": "$e]9;9;$P$e\\$P$G"}
+        script = wsl_bridge.linux_path(str(Path(__file__).with_name("linux_start.sh")))
+        place = wsl_bridge.linux_path(str(self.folder))
+        self.talk = Path(tempfile.mkdtemp(prefix="project8-"))
+        # WSLENV: which variables Linux gets (/p: as a Linux path)
+        linux = subprocess.list2cmdline(wsl_bridge.wsl())
+        return (f'{linux} --cd "{place}" -e bash --rcfile "{script}"', Path.home(),
+                {"P8_DIR": str(self.talk), "WSLENV": "P8_DIR/p:P8_SNAPSHOT",
+                 "P8_SNAPSHOT": "" if self.view is None else "1"})
 
     def start(self, cols, rows):
         self.screen = screen.Screen(cols, rows, self.send, self.on_code)
@@ -3484,7 +3568,7 @@ class RealTerminal:
         try:
             self.console_link = Console(command, folder, cols, rows, environment(**extra))
         except OSError as err:
-            self.screen.feed(f"Could not start {SHELLS[self.shell]}: {err}")
+            self.screen.feed(f"Could not start Linux: {err}")
             self.draw()
             return
         self.poll()
@@ -3508,7 +3592,7 @@ class RealTerminal:
     def ended(self, code):
         """After exit: close the tab. If it never really started, show why."""
         if code != 0 and time.monotonic() - self.started < 5:
-            self.screen.feed(f"\r\n{SHELLS[self.shell]} ended with code {code}.\r\n")
+            self.screen.feed(f"\r\nLinux ended with code {code}.\r\n")
             self.at_prompt = False
             self.draw()
         else:
@@ -3665,7 +3749,7 @@ class RealTerminal:
             codes = key_codes(event.keysym, event.char, event.state, self.screen.mode(1))
             if codes:
                 self.text.tag_remove("sel", "1.0", "end")
-                if codes == "\r" and self.at_prompt and self.shell == "linux" and self.has_at():
+                if codes == "\r" and self.at_prompt and self.has_at():
                     codes = "\x18@\r"         # linux_start.sh fills in the names first
                 self.type(codes)
         return "break"
@@ -3755,10 +3839,23 @@ class RealTerminal:
             return
         elif what == "answer" and self.reverting is not None:
             reply = self.reverting.answer(words[0].strip().lower() in ("y", "yes"))
+        elif what == "run" and self.view is not None and words[0] in ("changes", "snapshots"):
+            reply = f"{words[0]}: {revert.NOT_HERE}"
+        elif what == "run" and self.view is not None and words[0] == "compare":
+            reply = self.compare(words[1:])
         elif what == "run" and words[0] in FOR_US:
             line = " ".join(f'"{word}"' if " " in word else word for word in words)
             self.root.after_idle(lambda: self.app.terminals.for_commands().run_command(line))
         self.reply(name, reply)
+
+    def compare(self, words):
+        """compare [file], typed in bash. Returns what to print."""
+        try:
+            place = (Path(wsl_bridge.windows_path(words[0]) or self.cwd / words[0]).resolve()
+                     if words else None)
+            return "\n".join(self.view.show_changes(place))
+        except ValueError as err:
+            return f"compare: {err}"
 
     def reply(self, name, reply):
         try:
@@ -3790,7 +3887,7 @@ class RealTerminal:
             if self.reverting is not None:
                 self.root.after(50, self.ask_revert, text)
             return
-        if self.app.terminal is not self:
+        if self.app.terminals.active is not self:
             self.app.terminals.select(self)
         self.text.focus_force()
         self.reply(self.waiting, text)
@@ -3804,7 +3901,7 @@ class RealTerminal:
         no @ or nothing is selected."""
         if not any(found["at"] for found in AT.finditer(line)):
             return ""
-        paths = self.app.selected_paths()
+        paths = (self.view or self.app).selected_paths()
         if not paths:
             self.app.status_var.set("@: select files in the file list first")
             return ""
@@ -3841,6 +3938,8 @@ class RealTerminal:
         else:
             self.folder = folder
             self.app.terminals.refresh()
+            if self.view is not None:
+                self.view.follow(folder)
 
     @property
     def cwd(self):
@@ -3848,24 +3947,19 @@ class RealTerminal:
 
     def go(self, folder):
         """Type a cd into the shell (the file list follows its next prompt)."""
-        if folder == self.app.current_path.parent:
+        if folder == self.cwd.parent:
             line = "cd .."
-        elif self.shell == "linux":
-            line = f"cd {shlex.quote(wsl_bridge.linux_path(str(folder)))}"
-        elif self.shell == "powershell":
-            line = "cd -LiteralPath '" + str(folder).replace("'", "''") + "'"
         else:
-            line = f'cd /d "{folder}"'
+            line = f"cd {shlex.quote(wsl_bridge.linux_path(str(folder)))}"
         self.run(line)
 
     def run(self, line):
-        # First remove what was typed: Ctrl+E Ctrl+U in bash, Escape in the others
-        self.type(("\x05\x15" if self.shell == "linux" else ESCAPE) + line + "\r")
+        self.type("\x05\x15" + line + "\r")     # first remove what was typed: Ctrl+E Ctrl+U
 
     def can_use(self, paths):
         """Can Delete and Details use this shell's own rm and stat? Only in Linux
         at its prompt, for files on Windows drives (rm uses the Recycle Bin there)."""
-        return (self.shell == "linux" and self.at_prompt and self.shell_folder == self.cwd
+        return (self.at_prompt and self.shell_folder == self.cwd
                 and all(re.match(r"[A-Za-z]:\\", str(path)) for path in paths))
 
     def fill_in(self, line):
@@ -3884,14 +3978,8 @@ class RealTerminal:
         names = []
         for path in paths:
             name = str(path.relative_to(self.cwd)) if path.is_relative_to(self.cwd) else str(path)
-            if self.shell == "linux":
-                name = wsl_bridge.linux_path(name)
-                names.append(shlex.quote(f"./{name}" if name.startswith("-") else name))
-            elif self.shell == "powershell":
-                safe = re.fullmatch(r"[\w.\\:-]+", name) and not name.startswith("-")
-                names.append(name if safe else "'" + name.replace("'", "''") + "'")
-            else:
-                names.append(name if re.fullmatch(r"[\w.\\:-]+", name) else f'"{name}"')
+            name = wsl_bridge.linux_path(name)
+            names.append(shlex.quote(f"./{name}" if name.startswith("-") else name))
         return " ".join(names)
 
     def on_path_change(self):
@@ -4518,8 +4606,11 @@ def environment(**extra):
 output and files below it, and its own history; switching changes all of them,
 and the file list goes to that terminal's folder.
 
-There are two kinds: project8's own terminal (TerminalPane), and real ones
-(RealTerminal: Linux, PowerShell, Command Prompt)."""
+A terminal opened in a snapshot (snapshot_folder.py) goes with the tab of that
+snapshot instead: the file list stays with the terminal shown before, app.terminal.
+
+There are two kinds: Linux (RealTerminal), and project8's own (TerminalPane) for
+computers without WSL and for what the toolbar's buttons run."""
 
 import tkinter as tk
 from tkinter import messagebox
@@ -4528,14 +4619,14 @@ import admin
 import theme
 import wsl_bridge
 from cli_interface import TerminalPane
-from real_terminal import SHELLS, RealTerminal
+from real_terminal import RealTerminal
 from theme import px
 
 
 class TerminalTabs:
 
-    def __init__(self, root, app, first=None):
-        """first: the kind of the first tab, as for open."""
+    def __init__(self, root, app, linux=False):
+        """linux: the kind of the first tab, as for open."""
         self.root = root
         self.app = app
         self.items = []
@@ -4556,33 +4647,42 @@ class TerminalTabs:
 
         bar = tk.Frame(self.top, bg=theme.BAR, padx=px(8), pady=px(4))
         bar.pack(fill="x")
-        self.plus = theme.IconButton(bar, "new", "New terminal in this folder: project8, "
-                                     "Linux, PowerShell ...", self.new_menu)
+        self.plus = theme.IconButton(bar, "new", "New terminal in this folder"
+                                     " (right-click: choose which)", self.new)
+        for part in (self.plus, self.plus.face):
+            part.bind("<Button-3>", self.choose)
         self.plus.pack(side="left")
         self.bar = tk.Frame(bar, bg=theme.BAR)
         self.bar.pack(side="left", padx=(px(4), 0))
 
-        self.open(first)
+        self.open(linux)
 
-    def new_menu(self):
+    def new(self):
+        """The + button: Linux, or without WSL project8's own terminal."""
+        self.open(wsl_bridge.wsl_available())
+
+    def choose(self, event):
         menu = tk.Menu(self.root, tearoff=0)
-        self.fill_menu(menu)
-        menu.tk_popup(self.plus.winfo_rootx(), self.plus.winfo_rooty() + self.plus.winfo_height())
-
-    def fill_menu(self, menu):
-        for shell, name in SHELLS.items():
-            if shell != "linux" or wsl_bridge.wsl_available():
-                menu.add_command(label=name, command=lambda shell=shell: self.open(shell))
-        menu.add_separator()
+        if wsl_bridge.wsl_available():
+            menu.add_command(label="Linux", command=lambda: self.open(True))
         menu.add_command(label="project8 terminal", command=self.open)
+        menu.tk_popup(event.x_root, event.y_root)
 
-    def open(self, shell=None, show=True):
-        """A new tab: project8's own terminal, or a real one (see SHELLS)."""
+    def open(self, linux=False, show=True, folder=None, view=None):
+        """A new tab: Linux, or project8's own terminal.
+        folder: where it starts, if not in the folder of the file list.
+        view: the tab of the snapshot it works in."""
         self.opened += 1
-        if shell is None:
-            pane = TerminalPane(self.root, self.app, self.top, self.bottom)
-        else:
-            pane = RealTerminal(self.root, self.app, self.top, shell)
+        here = self.app.current_path
+        self.app.current_path = folder or here        # a new terminal starts there
+        try:
+            if linux:
+                pane = RealTerminal(self.root, self.app, self.top)
+            else:
+                pane = TerminalPane(self.root, self.app, self.top, self.bottom)
+        finally:
+            self.app.current_path = here
+        pane.view = view
         pane.number = self.opened
         pane.button = theme.TabButton(self.bar, "", on_click=lambda: self.select(pane),
                                       on_close=lambda: self.close(pane), look="Bar")
@@ -4595,9 +4695,9 @@ class TerminalTabs:
         """The terminal that runs what the toolbar does (mkdir, mv, rm ...).
         While a real one is shown, that is a project8 terminal behind it,
         brought to the same folder."""
-        if not self.active.real:
-            return self.active
-        pane = next((item for item in self.items if not item.real), None)
+        if not self.app.terminal.real:
+            return self.app.terminal
+        pane = next((item for item in self.items if not item.real and item.view is None), None)
         if pane is None:
             pane = self.open(show=False)
         if pane.folder != self.app.current_path and pane.is_free():
@@ -4606,12 +4706,11 @@ class TerminalTabs:
 
     def select(self, pane):
         if self.active is not None and self.active is not pane:
-            self.active.folder = self.app.current_path      # where to come back to
             self.active.console.pack_forget()
             if not self.active.real:
                 self.active.viewer.pack_forget()
         changed = self.active is not pane
-        self.active = self.app.terminal = pane
+        self.active = pane
         if changed:
             pane.console.pack(fill="both", expand=True)
             if not pane.real:
@@ -4619,24 +4718,38 @@ class TerminalTabs:
             # A real terminal shows everything in one place: it gets all the room
             self.halves.paneconfigure(self.bottom, hide=pane.real)
             self.halves.paneconfigure(self.top, hide=self.full_height and not pane.real)
-            folder = pane.folder
-            while not folder.is_dir() and folder != folder.parent:
-                folder = folder.parent                      # deleted meanwhile
-            self.app.going_back = True                      # not a step for Back
-            self.app.load_directory(folder)
-            self.app.going_back = False
+        if pane.view is not None:
+            self.app.show_view(pane.view)
+        elif pane is not self.app.terminal:
+            self.give_list(pane)
         for item in self.items:
             item.button.set_active(item is pane)
-            item.button.can_close(len(self.items) > 1)
+            item.button.can_close(item.view is not None or len(self.with_list()) > 1)
         pane.update_hint()
         pane.text.focus_set()
+
+    def with_list(self):
+        """The terminals the file list can go with: not those of snapshots."""
+        return [pane for pane in self.items if pane.view is None]
+
+    def give_list(self, pane):
+        """The file list goes with this terminal from now on."""
+        if self.app.terminal is not None:
+            self.app.terminal.folder = self.app.current_path    # where to come back to
+        self.app.terminal = pane
+        folder = pane.folder
+        while not folder.is_dir() and folder != folder.parent:
+            folder = folder.parent                      # deleted meanwhile
+        self.app.going_back = True                      # not a step for Back
+        self.app.load_directory(folder)
+        self.app.going_back = False
 
     def close(self, pane):
         """Close one terminal and stop what runs in it. The last one closes
         the window."""
         if pane not in self.items:
             return
-        if len(self.items) == 1:
+        if self.with_list() == [pane]:
             self.close_window()
             return
         if not self.may_discard([pane]):
@@ -4646,6 +4759,8 @@ class TerminalTabs:
         self.end_revert(pane)
         pane.shut_down()
         pane.button.destroy()
+        if pane is self.app.terminal:
+            self.give_list(self.with_list()[0])
         if self.active is pane:
             self.active = None
             self.select(self.items[max(0, position - 1)])
@@ -4679,14 +4794,17 @@ class TerminalTabs:
         for pane in self.items:
             self.end_revert(pane)
             pane.shut_down()                 # don't leave anything running unseen
-        self.app.changes.keeper.close()
+        self.app.changes.close()
         self.root.destroy()
 
     def may_discard(self, panes):
         unsaved = [tab.path.name for pane in panes for tab in pane.tabs if pane.has_unsaved(tab)]
+        if panes is self.items:              # the window closes: copies of snapshots go too
+            unsaved += [f"the copy of {tab['frame'].title()}" for tab in self.app.result_tabs
+                        if hasattr(tab["frame"], "unsaved") and tab["frame"].unsaved()]
         return not unsaved or messagebox.askyesno(
             "Unsaved changes",
-            "These files have unsaved changes:\n  " + "\n  ".join(unsaved)
+            "Not saved yet:\n  " + "\n  ".join(unsaved)
             + "\n\nClose anyway?", parent=self.root)
 
     # What runs, in all of them -----------------------------------------
@@ -4705,7 +4823,7 @@ class TerminalTabs:
         for pane in self.items:
             folder = pane.cwd.name or str(pane.cwd)
             folder = folder if len(folder) <= 18 else folder[:17] + "…"
-            kind = f"{SHELLS[pane.shell]}: " if pane.real else "project8: "
+            kind = "Linux: " if pane.real else "project8: "
             pane.button.set_text(f"{pane.number}  {kind}{folder}" + ("  ●" if pane.all_running() else ""))
         self.app.show_process(self.all_running())
 
@@ -4727,7 +4845,7 @@ class TerminalTabs:
 #   - a word to project8 before each command, so  revert  can take it back
 #   - rm for files on Windows drives goes to the Recycle Bin
 #   - @ stands for the files selected in the file list
-#   - changes, revert, trash, restore, web and app, which project8 itself runs
+#   - changes, snapshots, compare, revert, trash, restore, web and app, which project8 itself runs
 #   - a quick Tab for commands
 . /etc/profile
 for file in ~/.bash_profile ~/.bash_login ~/.profile; do
@@ -4769,7 +4887,7 @@ _p8_before() {
     case $line in
         *[\>\|\&\;\`\$]*) ;;
         ls|ls\ *|ll|cd|cd\ *|pwd|clear|history|exit|cat\ *|less\ *|head\ *|tail\ *|grep\ *|\
-        changes|revert*|trash*|restore*|web\ *|app\ *) return ;;
+        changes|snapshots|compare*|revert*|trash*|restore*|web\ *|app\ *) return ;;
     esac
     _p8_ask 5 before "$PWD" "$line"
 }
@@ -4825,7 +4943,12 @@ _p8_at() {
     fi
 }
 
-changes() { _p8_ask 5 run changes; }
+_p8_run() {
+    _p8_ask 5 run "$@" || return
+    if [ -n "$P8_ANSWER" ]; then printf '%s\n' "$P8_ANSWER"; fi
+}
+changes() { _p8_run changes; }
+snapshots() { _p8_run snapshots; }
 
 # Waits until files are chosen in the Revert tab, then asks. Ctrl+C ends it at
 # any point: project8 notices that the prompt is back.
@@ -4841,11 +4964,12 @@ revert() {
     read -r -p "$P8_ANSWER " answer
     _p8_ask 600 answer "$answer" && printf '%s\n' "$P8_ANSWER"
 }
-for name in trash restore web app; do
+[ -n "$P8_SNAPSHOT" ] && compare() { _p8_run compare "$@"; }
+for name in trash restore web app compare; do
     # Unless Linux has one by that name. Programs of Windows (/mnt/...) don't
     # count: Git brings a restore of its own.
     case $(type -t "$name"):$(type -P "$name") in
-        :|file:/mnt/*) eval "$name() { _p8_ask 5 run $name \"\$@\"; }" ;;
+        :|file:/mnt/*) eval "$name() { _p8_run $name \"\$@\"; }" ;;
     esac
 done
 unset name
@@ -4855,7 +4979,7 @@ if [ -n "$P8_DIR" ]; then
     PS0='$(_p8_before)'"$PS0"
     bind -x '"\C-x@": _p8_at'
 else
-    unset -f rm changes revert trash restore web app
+    unset -f rm changes snapshots compare revert trash restore web app
 fi
 
 # Tab on a command. bash would look through all Windows folders each time, which
@@ -4877,12 +5001,12 @@ complete -E -F _p8_commands
 ### wsl_bridge.py
 
 `````python
-"""Run Linux commands in WSL (your kali-linux) from the project8 terminal.
+"""Run Linux commands in WSL (your default Linux) from the project8 terminal.
 
 A command that isn't built in goes to cmd.exe as before, unless Windows
 doesn't know it. Then, if WSL is installed, it runs in Linux instead:
 
-    file xxx.pdf           ->  Kali's file, in this same folder (/mnt/c/...)
+    file xxx.pdf           ->  Linux's file, in this same folder (/mnt/c/...)
     md5sum @               ->  @ becomes 'sub dir/a.txt' (Linux-style paths)
     linux echo hi | tr a-z A-Z
                            ->  linux <command> always runs in Linux, so the
@@ -4890,7 +5014,7 @@ doesn't know it. Then, if WSL is installed, it runs in Linux instead:
                                it starts with a word Windows knows (echo)
 
 apt / sudo need your password, and this terminal can't take typed input
-while a command runs, so they open in their own Kali window instead:
+while a command runs, so they open in their own Linux window instead:
 
     apt install exiftool   ->  new window running  sudo apt install exiftool
 
@@ -4918,17 +5042,29 @@ APT_NEEDS_ROOT = {"install", "remove", "purge", "update", "upgrade",
 
 
 @lru_cache(maxsize=1)
-def wsl_available():
-    """True if WSL is installed with at least one Linux distro. Checked once."""
+def wsl():
+    """How to start your Linux: ["wsl"], or [] without one. Checked once.
+
+    Every Windows 11 has a wsl.exe, also without a Linux. And Docker adds a
+    Linux of its own, without bash: if that is the default, take the next one."""
     if not shutil.which("wsl"):
-        return False
+        return []
     try:
-        result = subprocess.run(["wsl", "-l", "-q"], capture_output=True, timeout=10, check=False,
-                                creationflags=subprocess.CREATE_NO_WINDOW)
+        result = subprocess.run(["wsl", "-l", "-q"], stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=10, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):
-        return False
+        return []
+    if result.returncode != 0:
+        return []
     names = result.stdout.decode("utf-16-le", errors="ignore").replace("\x00", "").split()
-    return result.returncode == 0 and bool(names)
+    usable = [name for name in names if not name.lower().startswith("docker-desktop")]
+    if not usable:
+        return []
+    return ["wsl"] if usable[0] == names[0] else ["wsl", "-d", usable[0]]
+
+
+def wsl_available():
+    return bool(wsl())
 
 
 def windows_path(name):
@@ -4998,7 +5134,7 @@ def window_command(line):
         line = "sudo " + line
     script = (f"echo '$ {line}'; {line}; status=$?; echo; "
               "read -rp \"Finished (exit code $status). Press Enter to close. \" _")
-    return line, ["wsl", "-e", "bash", "-c", script]
+    return line, [*wsl(), "-e", "bash", "-c", script]
 
 
 def open_window(line, cwd):
@@ -5014,7 +5150,7 @@ def start_bash(cwd):
     pipes need no escaping. setsid puts everything it starts in one group,
     which kill_linux can end together."""
     return subprocess.Popen(
-        ["wsl", "-e", "setsid", "-w", "bash", "-s"],
+        [*wsl(), "-e", "setsid", "-w", "bash", "-s"],
         cwd=cwd,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -5049,7 +5185,7 @@ def wait_for_port(pid):
             done
             sleep 0.5
         done"""
-    answer = subprocess.run(["wsl", "-e", "bash", "-c", script], capture_output=True,
+    answer = subprocess.run([*wsl(), "-e", "bash", "-c", script], capture_output=True,
                             check=False, creationflags=subprocess.CREATE_NO_WINDOW).stdout.strip()
     return int(answer) if answer.isdigit() else None
 
@@ -5058,7 +5194,7 @@ def kill_linux(pid):
     """End bash and everything it started: first politely, like Ctrl+C (INT),
     then by force for anything that ignored it."""
     script = f"kill -INT -- -{pid}; sleep 0.5; kill -KILL -- -{pid}"
-    subprocess.run(["wsl", "-e", "bash", "-c", script], capture_output=True,
+    subprocess.run([*wsl(), "-e", "bash", "-c", script], capture_output=True,
                    check=False, creationflags=subprocess.CREATE_NO_WINDOW)
 `````
 
@@ -5358,7 +5494,7 @@ class Programs:
         if wsl_bridge.wsl_available():
             try:
                 answer = subprocess.run(
-                    ["wsl", "-e", "bash", "-c", LIST_LINUX], capture_output=True, timeout=60,
+                    [*wsl_bridge.wsl(), "-e", "bash", "-c", LIST_LINUX], capture_output=True, timeout=60,
                     check=False, creationflags=subprocess.CREATE_NO_WINDOW).stdout
             except (OSError, subprocess.TimeoutExpired):
                 return
@@ -5411,8 +5547,8 @@ def scripts(folder):
 
 project8's own commands (rm, mv, mkdir ...) say what they did. For every other
 command the folder is compared before and after, so it doesn't matter what the
-command was. What is inside a file is not kept: a changed file is listed, but
-not put back (that is what Git is for).
+command was. revert does not put back what was inside a changed file; its old
+content is in the Snapshots tab (snapshots.py).
 
 A file a command deletes is gone before we can look. So each file gets a second
 name (a "hard link") in our own folder first. That takes no extra space, and
@@ -5428,12 +5564,12 @@ import time
 from pathlib import Path
 
 import recycle_bin
+from snapshots import BIGGEST, NOT_INSIDE, Memory, Snapshots, look_of, tree_of
 
 KEEP_IN = Path(os.environ["LOCALAPPDATA"]) / "project8" / "undo"
 LIMIT = 2000                      # files in a folder; with more, only its top level is compared
 LIMIT_AFTER = 50_000              # a command may add many
 LINK_SECONDS = 1.5                # at most this long before a command starts
-NOT_INSIDE = {".git", "node_modules", "__pycache__", ".venv", "venv"}   # huge, not looked into
 READ_ONLY, IN_THE_CLOUD = 0x1, 0x1000 | 0x400000      # files that don't get a second name
 
 
@@ -5448,6 +5584,9 @@ class Seen:
         self.look = None if self.is_dir else (info.st_size, info.st_mtime_ns)
         self.linkable = not (self.is_dir or is_link
                              or info.st_file_attributes & (READ_ONLY | IN_THE_CLOUD))
+        # Reading a file that is in the cloud would download it
+        self.readable = not (self.is_dir or is_link or info.st_size > BIGGEST
+                             or info.st_file_attributes & IN_THE_CLOUD)
 
 
 def scan(folder, deep, limit):
@@ -5537,13 +5676,17 @@ class Keeper:
 class Change:
     """One thing that happened to one file or folder."""
 
-    def __init__(self, kind, path, to=None, kept=None, undoes=None):
+    def __init__(self, kind, path, to=None, kept=None, undoes=None, old=None):
         self.kind = kind              # "added", "removed", "moved" or "changed"
         self.path = Path(path)
         self.to = to                  # moved: the new place
         self.kept = kept              # removed: [(path, is_dir, second name or None)],
         #                               or None when it is in the Recycle Bin
         self.undoes = undoes          # the Change this one took back
+        # For the snapshot. changed: the old Content, or (second name, None).
+        # removed: {path: Content} of the files in it
+        self.old = old
+        self.renamed = {}             # removed: files in it that only moved -> their new path
         self.when = time.time()
         self.reverted = False
 
@@ -5571,7 +5714,7 @@ class Change:
         if self.kind == "moved":
             return "move it back"
         if self.kind == "changed":
-            return "nothing: old content isn't kept"
+            return "nothing: see snapshots"
         if not self.possible():
             return "can't: it wasn't kept"
         lost = len(self.lost())
@@ -5599,12 +5742,13 @@ class Step:
 class Before:
     """A folder just before a command starts."""
 
-    def __init__(self, line, folder, deep, files, links, step_count):
+    def __init__(self, line, folder, deep, files, links, contents, step_count):
         self.line = line
         self.folder = folder
         self.deep = deep
         self.files = files
         self.links = links
+        self.contents = contents      # {path: Content} of the small files
         self.step_count = step_count
 
 
@@ -5619,14 +5763,25 @@ class Changes:
     def __init__(self):
         self.steps = []
         self.keeper = Keeper()
+        self.memory = Memory()
+        self.snapshots = Snapshots()
+        # Numbers go on where the last project8 stopped, so that step 12 is the
+        # same one in Changes and in Snapshots
+        self.first = self.snapshots.last_number() + 1
         self.open = []                # Before, for commands still running
         self.missed = set()           # folders where commands could not be recorded
+
+    def close(self):
+        self.snapshots.close()                   # first: it may still read second names
+        self.keeper.close()
 
     # Recording --------------------------------------------------------
 
     def begin(self, line, folder):
         """Call just before a command starts. None: it can't be recorded."""
         folder = Path(folder)
+        if self.snapshots.is_workspace(folder):
+            return None                          # compare shows what happened there
         files, deep = None, True
         if not str(folder).startswith("\\\\"):   # Linux and network folders are too slow
             files = scan(folder, True, LIMIT)
@@ -5639,7 +5794,7 @@ class Changes:
             links = self.keeper.keep(files, self._in_use())
         except OSError:                          # no room for our folder: go without
             links = {}
-        before = Before(line, folder, deep, files, links, len(self.steps))
+        before = Before(line, folder, deep, files, links, self.memory.read(files), len(self.steps))
         self.open.append(before)
         return before
 
@@ -5648,6 +5803,8 @@ class Changes:
         for step in self.steps:
             for change in step.changes:
                 links.update(link for _, _, link in change.kept or () if link)
+                if isinstance(change.old, tuple):
+                    links.add(change.old[0])
         return links
 
     def end(self, before, told=()):
@@ -5666,7 +5823,8 @@ class Changes:
                      and not any(change.kind == known.kind and _inside(change.path, known.path)
                                  for known in told)]
         note = "" if before.deep else "big folder: top level only"
-        return self.add(before.line, before.folder, [*told, *found], note)
+        seen = None if after is None else (before.files, after, before.deep)
+        return self.add(before.line, before.folder, [*told, *found], note, seen)
 
     @staticmethod
     def _compare(before, after):
@@ -5683,25 +5841,92 @@ class Changes:
             # A folder we didn't look into can't be brought back
             is_dir = seen.is_dir and not seen.closed and before.deep
             inside.setdefault(top, []).append((Path(path), is_dir, before.links.get(path)))
-        found = [Change("removed", top, kept=kept) for top, kept in inside.items()]
+        found = [Change("removed", top, kept=kept, old=before.contents)
+                 for top, kept in inside.items()]
+        Changes._find_renamed(found, added)
         found += [Change("added", path) for path in sorted(added)
                   if os.path.dirname(path) not in new]
-        found += [Change("changed", path) for path, seen in before.files.items()
+        found += [Change("changed", path, old=Changes._old_content(before, path))
+                  for path, seen in before.files.items()
                   if path in after and seen.look != after[path].look]
         return found
 
-    def add(self, line, folder, changes, note=""):
+    @staticmethod
+    def _old_content(before, path):
+        if path in before.contents:
+            return before.contents[path]
+        link = before.links.get(path)            # some programs write a new file and
+        try:                                     # swap it in: then the link is the old one
+            if link and look_of(link) == before.files[path].look:
+                return link, None
+        except OSError:
+            pass
+        return None
+
+    @staticmethod
+    def _find_renamed(removed, added):
+        """Windows gives each file a number that stays when it gets another name.
+        The second name of a removed file still knows it."""
+        links = {path: (change, link) for change in removed
+                 for path, _, link in change.kept if link}
+        if not links or not added or len(added) > LIMIT:
+            return
+        numbers = {}
+        for path in added:
+            try:
+                numbers[os.stat(path).st_ino] = path
+            except OSError:
+                continue
+        for path, (change, link) in links.items():
+            try:
+                new = numbers.get(os.stat(link).st_ino)
+            except OSError:
+                continue
+            if new:
+                change.renamed[str(path)] = new
+
+    def add(self, line, folder, changes, note="", seen=None):
+        """seen: the scans before and after, and if they were deep. Commands of
+        project8 itself have none: they know exactly what they did."""
+        changes = [real for change in changes if (real := self._outside(change))]
         if not changes:
             return None
+        if self.snapshots.is_workspace(folder):         # typed there, but it did more
+            folder, seen = changes[0].path.parent, None
         for change in changes:
             # Reverting a revert puts the first one in effect again, and so on
             undone, reverted = change.undoes, True
             while undone is not None:
                 undone.reverted = reverted
                 undone, reverted = undone.undoes, not reverted
-        step = Step(len(self.steps) + 1, line, folder, changes, note)
+        step = Step(self.first + len(self.steps), line, folder, changes, note)
         self.steps.append(step)
+        self.snapshots.save(step, *self._lists(step.folder, seen))
         return step
+
+    def _outside(self, change):
+        """What this change means for your real files: None if it was all in the
+        copy of a snapshot. A file moved out of a copy is new."""
+        inside = [self.snapshots.is_workspace(place) for place in change.places()]
+        if all(inside):
+            return None
+        if change.kind == "moved" and inside[0]:
+            return Change("added", change.to)
+        return change
+
+    @staticmethod
+    def _lists(folder, seen):
+        """What was in the folder before and after, for the snapshot."""
+        if seen is None:
+            if str(folder).startswith("\\\\"):
+                return None, None
+            after, deep = scan(folder, True, LIMIT), True
+            if after is None:
+                after, deep = scan(folder, False, LIMIT), False
+            return None, None if after is None else (tree_of(folder, after, deep), deep)
+        before, after, deep = seen
+        deep = deep and len(after) <= 2 * LIMIT
+        return ((tree_of(folder, before, deep), deep), (tree_of(folder, after, deep), deep))
 
     # Reverting --------------------------------------------------------
 
@@ -5713,15 +5938,16 @@ class Changes:
             if not match:
                 raise ValueError(f"'{text}' is not a step, like 5 or 5-7")
             first, last = sorted((int(match[1]), int(match[2] or match[1])))
-            if first < 1 or last > len(self.steps):
-                raise ValueError(f"there is no step {first if first < 1 else last}"
-                                 " (type changes to see them)")
+            end = self.first + len(self.steps) - 1
+            if first < self.first or last > end:
+                raise ValueError(f"there is no step {last if last > end else first}"
+                                 " since project8 was opened (type changes to see them)")
             chosen.update(range(first, last + 1))
         return sorted(chosen)
 
     def can_revert(self, numbers):
         """What can be taken back in these steps, newest first: [(step, change)]."""
-        steps = [self.steps[number - 1] for number in numbers]
+        steps = [self.steps[number - self.first] for number in numbers]
         in_steps = {id(change) for step in steps for change in step.changes}
         return [(step, change) for step in reversed(steps) for change in reversed(step.changes)
                 if change.possible() and not change.reverted
@@ -5736,7 +5962,7 @@ class Changes:
         found, todo = list(pairs), list(pairs)
         while todo:
             step, change = todo.pop()
-            for later in self.steps[step.number:]:
+            for later in self.steps[step.number - self.first + 1:]:
                 for other in later.changes:
                     if id(other) not in taken and self._same_file(change, other):
                         taken.add(id(other))
@@ -5808,6 +6034,8 @@ import shell_icons
 import theme
 from theme import px
 
+NOT_HERE = ("not in a snapshot's terminal. Type compare to see what you changed here,"
+            " or go to another terminal tab")
 WAITING = "Waiting: select files in the Revert tab. Ctrl+C cancels.\n"
 
 
@@ -5901,13 +6129,15 @@ class Revert:
 
 def start(app, terminal, words, folder):
     """Show the Revert tab. ValueError says why it can't. No words: every step."""
+    if terminal.view is not None:
+        raise ValueError(NOT_HERE)
     if app.reverting is not None:
         raise ValueError("another terminal is busy with a revert. Finish that one first")
     if len(words) > 1:
         raise ValueError("type only the step, like  revert 5  or  revert 5-10 ."
                          " You choose the files in the Revert tab")
     changes = app.changes
-    numbers = changes.numbers(words[0]) if words else range(1, len(changes.steps) + 1)
+    numbers = changes.numbers(words[0]) if words else range(changes.first, changes.first + len(changes.steps))
     job = Revert(app, terminal, " ".join(["revert", *words]), folder)
     job.offered = changes.can_revert(numbers)
     if not job.offered:
@@ -6115,6 +6345,1934 @@ class RevertView(StepsView):
         self.job.tab_closed()
 `````
 
+### snapshots.py
+
+`````python
+"""Snapshots: what was in the files before each command that changed them.
+
+Before a command, small files of its folder are read into memory (Memory). Only
+the old content of files the command really changed is written to the disk:
+
+    steps\\12.json      what step 12 did, and to which files
+    content\\<hash>.z    a file's old content, compressed; the same content is
+                        kept only once, however many steps need it. Also the
+                        list of all files in the folder, before and after
+    open\\               copies being worked in (old_folder.py)
+    out\\                copies for the clipboard, made by Ctrl+C
+
+The last 100 steps are kept, also after project8 closes, and every step with a
+bookmark. A snapshot is never put over a file: you get a copy of it."""
+
+import hashlib
+import json
+import os
+import queue
+import shutil
+import threading
+import time
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
+
+import recycle_bin
+
+FOLDER = Path(os.environ["LOCALAPPDATA"]) / "project8" / "snapshots"
+STEPS = 100                       # kept, besides those with a bookmark
+BIGGEST = 5 * 1024 ** 2           # a bigger file is not kept
+ALL = 500 * 1024 ** 2             # for all snapshots together, compressed
+ONE_STEP = 200 * 1024 ** 2
+FILES = 2000                      # in one step
+IN_MEMORY = 100 * 1024 ** 2
+READ_SECONDS = 1                  # at most this long before a command starts
+CLOSE_SECONDS = 10
+AT_ONCE = 16                      # files read at the same time: the virus scanner takes its time
+NOT_INSIDE = {".git", "node_modules", "__pycache__", ".venv", "venv"}   # huge, not looked into
+PACKED = {".zip", ".7z", ".rar", ".gz", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".mp3",
+          ".mp4", ".pdf", ".docx", ".pptx", ".xlsx"}      # compressed already
+
+
+class Content:
+    """What is in a file, ready to be stored."""
+
+    def __init__(self, data, suffix=""):
+        self.size = len(data)
+        self.name = hashlib.sha256(data).hexdigest()
+        self.data = data
+        self.time = None              # when the file was last changed
+        if suffix.lower() not in PACKED:
+            small = zlib.compress(data, 1)
+            if len(small) < len(data):
+                self.name, self.data = self.name + ".z", small
+
+
+def same(name, data):
+    """Is data what the content with this name holds?"""
+    return hashlib.sha256(data).hexdigest() == name.split(".")[0]
+
+
+def look_of(path):
+    info = os.stat(path)
+    return info.st_size, info.st_mtime_ns
+
+
+def grab(path, look=None):
+    """The Content of a file. None: too big, unreadable, or (with look) not
+    the same file any more as when it looked like that."""
+    try:
+        if os.path.getsize(path) > BIGGEST:
+            return None
+        with open(path, "rb") as file:
+            changed = os.fstat(file.fileno()).st_mtime_ns
+            data = file.read(BIGGEST + 1)
+        if len(data) > BIGGEST or (look is not None and look_of(path) != look):
+            return None
+    except OSError:
+        return None
+    content = Content(data, os.path.splitext(path)[1])
+    content.time = changed
+    return content
+
+
+class Memory:
+    """The small files of the folders where commands run, before they run."""
+
+    def __init__(self):
+        self.known = {}               # path -> (look, Content)
+
+    def read(self, files):
+        """files: {path: changes.Seen}. Returns {path: Content}. What takes too
+        long now is read before the next command."""
+        until = time.monotonic() + READ_SECONDS
+        looks = {path: seen.look for path, seen in files.items() if seen.readable}
+        found = {path: known for path, known in self.known.items() if looks.get(path) == known[0]}
+        used = sum(len(content.data) for _, content in found.values())
+        # The files changed last are probably the ones being worked on
+        todo = sorted(looks.keys() - found.keys(), key=lambda path: looks[path][1], reverse=True)
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            while todo and used < IN_MEMORY and time.monotonic() < until:
+                now, todo = todo[:2 * AT_ONCE], todo[2 * AT_ONCE:]
+                for path, content in zip(now, pool.map(lambda path: grab(path, looks[path]), now)):
+                    if content is not None:
+                        found[path] = (looks[path], content)
+                        used += len(content.data)
+        self.known = found
+        return {path: content for path, (_, content) in found.items()}
+
+
+class File(NamedTuple):
+    """A line in the list of a folder."""
+    kind: str                         # "file", "folder", or "closed": not looked into
+    size: int = 0
+    time: int = 0                     # last changed, in nanoseconds
+    content: str = None               # the name of its content, if it is kept
+
+
+def tree_of(folder, seen_files, deep):
+    """{path in the folder: File}, from changes.scan. Without deep it only
+    knows what is directly in the folder."""
+    found, start = {}, len(str(folder).rstrip("\\")) + 1
+    for path, seen in seen_files.items():
+        name = path[start:]
+        if not deep and "\\" in name:
+            continue
+        found[name] = (File("file", *seen.look) if not seen.is_dir
+                       else File("folder" if deep and not seen.closed else "closed"))
+    return found
+
+
+def add_parents(tree, path):
+    while path := os.path.dirname(path):
+        tree.setdefault(path, File("folder"))
+
+
+def tree_before(after, folder, entries, deep):
+    """The list before a command: the one after it, with the changes undone."""
+    tree = dict(after)
+
+    def name_of(path):
+        name = str(path.relative_to(folder)) if path.is_relative_to(folder) else None
+        return name if name and (deep or "\\" not in name) else None
+
+    def take(name):
+        """Remove it, with what is in it: [(the rest of the path, File)]"""
+        return [(one[len(name):], tree.pop(one)) for one in list(tree)
+                if one == name or one.startswith(name + "\\")]
+    for entry in entries:
+        name, new = name_of(entry.path), entry.to and name_of(entry.to)
+        if entry.kind == "added" and name:
+            take(name)
+        elif entry.to:
+            for rest, file in take(new) if new else ():
+                if name:
+                    tree[name + rest] = file
+    for entry in entries:
+        name = name_of(entry.path)
+        if name is None or entry.kind == "added" or (entry.is_dir and name in tree):
+            continue
+        tree[name] = (File("folder" if deep else "closed") if entry.is_dir else
+                      File("file", entry.size or 0, entry.time or 0, entry.content))
+        add_parents(tree, name)
+    return tree
+
+
+class Entry:
+    """One file in a snapshot."""
+
+    def __init__(self, path, kind, to=None, content=None, size=None, is_dir=False, time=None):
+        self.path = Path(path)
+        self.kind = kind              # "removed", "changed", "added" or "moved"
+        self.to = Path(to) if to else None       # its new name, if this step gave it one
+        self.content = content        # the name of the stored content, or None: not kept
+        self.size = size
+        self.is_dir = is_dir
+        self.time = time              # when the old file was last changed
+
+    def as_dict(self):
+        return {"path": str(self.path), "kind": self.kind, "to": self.to and str(self.to),
+                "content": self.content, "size": self.size, "is_dir": self.is_dir,
+                "time": self.time}
+
+
+class Snapshot:
+    """One step, with the files it changed, or one you saved yourself."""
+
+    def __init__(self, number, line, folder, when, entries, more=0, bookmark=None,
+                 before=None, after=None, holds=()):
+        self.number = number          # below 0: saved by you, not a step
+        self.before = before          # names of the lists of the folder (File),
+        self.after = after            # None in steps from before these were kept
+        self.holds = holds            # more content that has to stay
+        self.line = line
+        self.folder = Path(folder)
+        self.when = when
+        self.entries = entries
+        self.more = more              # files that were too many to keep
+        self.bookmark = bookmark      # None: no bookmark. "" is one without a name
+
+    def shown(self, path):
+        return str(path.relative_to(self.folder)) if path.is_relative_to(self.folder) else str(path)
+
+    def label(self):
+        return f"before step {self.number}"
+
+    def needs(self):
+        """All content that has to stay for it."""
+        return {entry.content for entry in self.entries if entry.content} | {
+            name for name in (self.before, self.after, *self.holds) if name}
+
+    def as_dict(self):
+        return {"number": self.number, "line": self.line, "folder": str(self.folder),
+                "when": self.when, "more": self.more, "bookmark": self.bookmark,
+                "before": self.before, "after": self.after, "holds": list(self.holds),
+                "entries": [entry.as_dict() for entry in self.entries]}
+
+
+def moved_in(folder):
+    """What is in this workspace but older than it. All that project8 or you
+    made there is newer; a file keeps its age when it is moved."""
+    start = folder.stat().st_birthtime_ns
+    found, todo = [], [folder]
+    while todo:
+        with os.scandir(todo.pop()) as entries:
+            for entry in entries:
+                if os.stat(entry.path, follow_symlinks=False).st_birthtime_ns < start:
+                    found.append(Path(entry.path))
+                elif entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                    todo.append(entry.path)
+    return found
+
+
+def _free_name(folder, name):
+    target, number = folder / name, 2
+    while os.path.lexists(target):
+        target = folder / f"{Path(name).stem} ({number}){Path(name).suffix}"
+        number += 1
+    return target
+
+
+class Snapshots:
+    """All of them. Saving happens in a thread, so the window never waits."""
+
+    def __init__(self, folder=None):
+        self.folder = Path(folder or FOLDER)
+        self.steps = []               # Snapshot, oldest first
+        self.sizes = {}               # content name -> bytes on the disk
+        self.version = 0              # goes up when something changed, for the tab
+        self.problem = ""             # why the last one could not be saved
+        self.lock = threading.RLock()
+        self.jobs = queue.Queue()
+        self.thread = None
+        self.outs = 0
+        self.locks = {}               # workspace -> a file held open while it is used
+        self.load()
+
+    # On the disk --------------------------------------------------------
+
+    def load(self):
+        for file in (self.folder / "steps").glob("*.json"):
+            try:
+                data = json.loads(file.read_text(encoding="utf-8"))
+                data["entries"] = [Entry(**entry) for entry in data["entries"]]
+                self.steps.append(Snapshot(**data))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue              # a damaged file: the others still count
+        self.steps.sort(key=lambda step: step.when)
+        try:
+            with os.scandir(self.folder / "content") as files:
+                self.sizes = {file.name: file.stat().st_size for file in files}
+        except OSError:
+            pass
+        shutil.rmtree(self.folder / "out", ignore_errors=True)
+        work = self.folder / "open"
+        for old in list(work.iterdir()) if work.is_dir() else ():
+            self.remove_workspace(old)           # left behind by a crash
+        self.clean()
+
+    def last_number(self):
+        return max([0, *(step.number for step in self.steps)])
+
+    def _write(self, step):
+        folder = self.folder / "steps"
+        folder.mkdir(parents=True, exist_ok=True)
+        unfinished = folder / f"{step.number}.unfinished"
+        unfinished.write_text(json.dumps(step.as_dict(), ensure_ascii=False), encoding="utf-8")
+        os.replace(unfinished, folder / f"{step.number}.json")
+
+    def store(self, content):
+        if content.name not in self.sizes:
+            folder = self.folder / "content"
+            folder.mkdir(parents=True, exist_ok=True)
+            unfinished = folder / "unfinished"
+            unfinished.write_bytes(content.data)
+            os.replace(unfinished, folder / content.name)
+            with self.lock:
+                self.sizes[content.name] = len(content.data)
+
+    def read(self, entry):
+        """The old content, or None if it wasn't kept."""
+        return entry.content and self.read_content(entry.content)
+
+    def read_content(self, name):
+        try:
+            data = (self.folder / "content" / name).read_bytes()
+            data = zlib.decompress(data) if name.endswith(".z") else data
+        except (OSError, zlib.error):
+            return None
+        return data if same(name, data) else None
+
+    def store_tree(self, tree):
+        content = Content(json.dumps(tree, ensure_ascii=False, sort_keys=True).encode())
+        self.store(content)
+        return content.name
+
+    def read_tree(self, name):
+        data = name and self.read_content(name)
+        return {path: File(*file) for path, file in json.loads(data).items()} if data else None
+
+    def clean(self):
+        """Remove the oldest steps, and content that no step needs any more."""
+        with self.lock:
+            plain = [step for step in self.steps if step.bookmark is None]
+            for step in plain[:-STEPS]:
+                self._drop(step)
+            plain = plain[-STEPS:]
+            used = self._used()
+            # The newest always stays, even when bookmarks fill all the space
+            while len(plain) > 1 and sum(self.sizes.get(name, 0) for name in used) > ALL:
+                self._drop(plain.pop(0))
+                used = self._used()
+            for name in set(self.sizes) - used:
+                try:
+                    (self.folder / "content" / name).unlink(missing_ok=True)
+                    del self.sizes[name]
+                except OSError:
+                    continue          # in use: next time
+
+    def _used(self, bookmarks_only=False):
+        return set().union(*(step.needs() for step in self.steps
+                             if not (bookmarks_only and step.bookmark is None)))
+
+    def _drop(self, step):
+        try:
+            (self.folder / "steps" / f"{step.number}.json").unlink(missing_ok=True)
+        except OSError:
+            return
+        self.steps.remove(step)
+
+    def space(self, bookmarks_only=False):
+        with self.lock:
+            return sum(self.sizes.get(name, 0) for name in self._used(bookmarks_only))
+
+    # Saving -------------------------------------------------------------
+
+    def save(self, step, before, after):
+        """step: a changes.Step that just ended. before and after: the lists of
+        its folder, as (tree_of(...), deep); None if it is not known."""
+        moved = {}
+        for change in step.changes:              # it may change again at any moment
+            if change.kind == "moved" and change.to.is_file():
+                try:
+                    moved[change] = look_of(change.to)
+                except OSError:
+                    pass
+        when = time.time()
+        self.do(f"Step {step.number}", lambda: self._save(step, when, moved, before, after))
+
+    def do(self, what, job):
+        """Do this in the background, after what is waiting there."""
+        if self.thread is None:
+            self.thread = threading.Thread(target=self._work, daemon=True)
+            self.thread.start()
+        self.jobs.put((what, job))
+
+    def _work(self):
+        while True:
+            job = self.jobs.get()
+            try:
+                if job is None:
+                    return
+                job[1]()
+                self.problem = ""
+            except Exception as err:             # pylint: disable=broad-exception-caught
+                # e.g. the disk is full. Whatever it is: the next ones must still work
+                self.problem = f"{job[0]} was not saved: {getattr(err, 'strerror', None) or err}"
+            finally:
+                self.version += 1
+                self.jobs.task_done()
+
+    def _save(self, step, when, moved, before, after):
+        entries, sources, used, more = {}, [], 0, 0
+        for entry, source in self._files_of(step, moved):
+            old = entries.get(entry.path)
+            if old is not None:
+                # rm and a new file with that name, in one step: it was changed
+                if old.kind == "removed" and entry.kind == "added":
+                    old.kind = "changed"
+                continue
+            if len(entries) >= FILES:
+                more += 1
+                continue
+            entries[entry.path] = entry
+            sources.append((entry, source))
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            for start in range(0, len(sources), 2 * AT_ONCE):
+                now = sources[start:start + 2 * AT_ONCE]
+                contents = pool.map(self._content_from, [source for _, source in now])
+                for (entry, _), content in zip(now, contents):
+                    if content is None or used + len(content.data) > ONE_STEP:
+                        continue
+                    used += len(content.data)
+                    self.store(content)
+                    entry.content, entry.size = content.name, content.size
+                    entry.time = content.time
+        entries = list(entries.values())
+        lists = [None, None]
+        if after is not None:
+            tree, deep = after
+            old = tree_before(tree, step.folder, entries, deep)
+            if before is not None:               # known exactly; only add what is kept
+                kept = {path: file.content for path, file in old.items() if file.content}
+                old = {path: file._replace(content=kept.get(path))
+                       for path, file in before[0].items()}
+            lists = [self.store_tree(old), self.store_tree(tree)]
+        self._add(Snapshot(step.number, step.line, step.folder, when, entries, more,
+                           before=lists[0], after=lists[1]))
+
+    def _add(self, snapshot):
+        with self.lock:
+            self._write(snapshot)
+            self.steps.append(snapshot)
+            self.clean()
+
+    def add_saved(self, snapshot):
+        """One you made yourself (old_folder.Workspace)."""
+        snapshot.number = min([0, *(step.number for step in self.steps)]) - 1
+        self._add(snapshot)
+
+    @staticmethod
+    def _content_from(source):
+        return source if source is None or isinstance(source, Content) else grab(*source)
+
+    @staticmethod
+    def _files_of(step, moved):
+        """[(Entry, its old content)]. The content is a Content, or (path, look)
+        to read it from, or None."""
+        in_bin = None
+        for change in step.changes:
+            if change.kind == "changed":
+                yield Entry(change.path, "changed"), change.old
+            elif change.kind == "added":
+                yield Entry(change.path, "added", is_dir=change.path.is_dir()), None
+            elif change.kind == "moved":
+                yield (Entry(change.path, "moved", change.to, is_dir=change.to.is_dir()),
+                       (change.to, moved[change]) if change in moved else None)
+            elif change.kept is not None:
+                for path, is_dir, link in change.kept:
+                    if not is_dir:
+                        old = (change.old or {}).get(str(path))
+                        yield (Entry(path, "removed", change.renamed.get(str(path))),
+                               old or (link and (link, None)))
+                    elif len(change.kept) == 1:
+                        yield Entry(path, "removed", is_dir=True), None
+            else:
+                if in_bin is None:
+                    in_bin = recycle_bin.contents()
+                item = recycle_bin.find(in_bin, change.path, change.when)
+                if item is None or not item.is_dir:
+                    yield Entry(change.path, "removed"), item and (item.content, None)
+                    continue
+                empty = True
+                for folder, inside, files in os.walk(item.content):
+                    inside[:] = [name for name in inside if name not in NOT_INSIDE]
+                    for name in files:
+                        empty = False
+                        file = Path(folder, name)
+                        yield (Entry(change.path / file.relative_to(item.content), "removed"),
+                               (file, None))
+                if empty:
+                    yield Entry(change.path, "removed", is_dir=True), None
+
+    def wait(self, seconds=CLOSE_SECONDS):
+        """Until everything is saved. False: it took too long."""
+        end = time.monotonic() + seconds
+        while self.jobs.unfinished_tasks:
+            if time.monotonic() > end:
+                return False
+            time.sleep(0.01)
+        return True
+
+    def close(self):
+        self.wait()
+        self.jobs.put(None)
+
+    # Bookmarks ----------------------------------------------------------
+
+    def set_bookmark(self, step, name):
+        """name: None takes the bookmark away. OSError: it could not be saved."""
+        with self.lock:
+            before, step.bookmark = step.bookmark, name
+            try:
+                self._write(step)
+            except OSError:
+                step.bookmark = before
+                raise
+        self.version += 1             # without it, the step may go at the next command
+
+    # What became of a file ----------------------------------------------
+
+    def place_now(self, step, entry):
+        """Where the file is now, as far as project8's steps know."""
+        path = entry.to or entry.path
+        if step.number < 0:
+            return entry.path         # it only happened in the snapshot
+        if entry.kind == "removed" and entry.to is None:
+            return path
+        with self.lock:
+            later = [other for other in self.steps if other.number > step.number]
+        for other in later:
+            for change in other.entries:
+                if change.to is not None and path.is_relative_to(change.path):
+                    path = change.to / path.relative_to(change.path)
+                    break
+        return path
+
+    def now(self, step, entry):
+        """(what to say about it, where it is now or None)"""
+        place = self.place_now(step, entry)
+        renamed = place != entry.path and place.exists()
+        if not renamed:
+            place = entry.path
+        if not place.exists():
+            return "Gone", None
+        if entry.is_dir or entry.kind == "added":
+            return (f"Renamed to {step.shown(place)}" if renamed else "Still there"), place
+        if entry.content is None:
+            is_same = None
+        else:
+            try:
+                is_same = (place.stat().st_size == entry.size
+                           and same(entry.content, place.read_bytes()))
+            except OSError:
+                is_same = None
+        if renamed:
+            return (f"Renamed to {step.shown(place)}"
+                    + (", and different" if is_same is False else "")), place
+        return {True: "Same as now", False: "Different", None: "Still there"}[is_same], place
+
+    # Copies for the clipboard -------------------------------------------
+
+    def new_out(self):
+        """An empty place for copies."""
+        base = self.folder / "out"
+        self.outs += 1
+        for old in base.iterdir() if base.exists() else ():
+            if old.name != str(self.outs - 1):   # that one may still be being pasted
+                shutil.rmtree(old, ignore_errors=True)
+        return base / str(self.outs)
+
+    def is_workspace(self, folder):
+        """Is it in a copy of a snapshot? What happens there is not a step."""
+        return Path(folder).is_relative_to((self.folder / "open").resolve())
+
+    def new_workspace(self):
+        number = 1
+        while True:
+            folder = self.folder / "open" / str(number)
+            try:
+                folder.mkdir(parents=True)
+                break
+            except FileExistsError:              # another project8 window has it
+                number += 1
+        # pylint: disable-next=consider-using-with
+        self.locks[folder] = open(folder / "in use", "w", encoding="utf-8")
+        return folder
+
+    def remove_workspace(self, folder, home=None):
+        """Files of yours that were moved into it go to the folder home first, or
+        to the Recycle Bin if that is not known or gone."""
+        if folder in self.locks:
+            self.locks.pop(folder).close()
+        try:
+            (folder / "in use").unlink(missing_ok=True)      # fails while a project8 uses it
+            yours = moved_in(folder)
+            if home is not None and home.is_dir():
+                for path in yours:
+                    shutil.move(path, _free_name(home, path.name))
+            else:
+                recycle_bin.delete(yours, _free_name, recycle_bin.recycle)
+        except OSError:
+            return
+        if not any(os.path.lexists(path) for path in yours):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def copies(self, chosen):
+        """chosen: [(step, entry, or None for all of the step)]. Writes the old
+        files and returns their paths. A whole step is one folder, with its
+        files placed as they were, so that they still find each other."""
+        base = self.new_out()
+        made = []
+        for number, (step, entry) in enumerate(chosen):
+            folder = base / str(number) / step.label()
+            wrote = False
+            for one in step.entries if entry is None else [entry]:
+                data = self.read(one)
+                if data is None:
+                    continue
+                path = folder / (one.path.name if entry else self._inside(step, one.path))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                wrote = True
+                if entry:
+                    made.append(path)
+            if entry is None and wrote:
+                made.append(folder)
+        return made
+
+    @staticmethod
+    def _inside(step, path):
+        if path.is_relative_to(step.folder):
+            return path.relative_to(step.folder)
+        return Path("other places", path.drive.strip(":\\") or "network",
+                    path.relative_to(path.anchor))
+
+    def paste_name(self, path):
+        """A copy whose name is taken: 'a (before step 3).txt'."""
+        out = self.folder / "out"
+        if not path.is_relative_to(out) or len(path.relative_to(out).parts) != 4:
+            return path.name          # a whole step says it in its own name
+        stem, suffix = (path.stem, path.suffix) if path.is_file() else (path.name, "")
+        return f"{stem} ({path.parent.name}){suffix}"
+`````
+
+### snapshot_tab.py
+
+`````python
+"""The Snapshots tab: files as they were before a command, next to how they are now.
+
+    top       the steps, newest first, with their files. Double-click one to
+              walk through the whole folder (snapshot_folder.py)
+    bottom    BEFORE and NOW of the selected file. Red lines are gone since then,
+              green lines are new
+
+Ctrl+C copies the selected old files, Ctrl+V in the file list puts them there.
+What is kept, and where, is in snapshots.py."""
+
+import difflib
+import tkinter as tk
+from datetime import datetime
+from tkinter import ttk
+
+import shell_icons
+import theme
+from snapshots import ALL, BIGGEST
+from theme import px
+from unix_commands import decode
+
+KINDS = {"removed": "Removed", "changed": "Changed", "added": "New", "moved": "Moved"}
+LINES = 3000                      # compared at most
+WIDEST = 500                      # characters shown of a line
+AT_ONCE = 200                     # files whose state now is looked up when a step opens
+RED, GREEN, EMPTY = "#4A1F24", "#1D3B29", "#171717"
+HINT = "Select a file to compare it. Ctrl+C copies the old version, Ctrl+V in the file list pastes it."
+
+
+def as_lines(data):
+    """Text as lines, or None if it isn't text."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):     # what > in PowerShell makes
+        return data.decode("utf-16", "replace").splitlines()
+    if b"\0" in data[:8192]:
+        return None
+    return decode(data).splitlines()
+
+
+def side_by_side(before, now):
+    """Two lists of (line, tag) of the same length: equal lines are next to
+    each other, and a line without a partner has an empty one."""
+    left, right = [], []
+    for what, a, b, c, d in difflib.SequenceMatcher(None, before, now).get_opcodes():
+        for i in range(max(b - a, d - c)):
+            for side, lines, start, end, tag in ((left, before, a, b, "old"),
+                                                 (right, now, c, d, "new")):
+                if start + i < end:
+                    side.append((lines[start + i], "" if what == "equal" else tag))
+                else:
+                    side.append(("", "empty"))
+    return left, right
+
+
+class Compare(tk.Frame):
+    """Two versions of a file, side by side."""
+
+    def __init__(self, parent):
+        super().__init__(parent, bg=theme.LIST)
+        self.rowconfigure(1, weight=1)
+        self.columnconfigure((0, 1), weight=1, uniform="half")
+        self.titles, self.texts = [], []
+        for column, (title, colour) in enumerate((("BEFORE", RED), ("NOW", GREEN))):
+            label = tk.Label(self, text=title, bg=theme.LIST, fg=theme.MUTED,
+                             font=theme.UI_SMALL, anchor="w", padx=px(8))
+            label.grid(row=0, column=column, sticky="ew")
+            text = tk.Text(self, bg=theme.TERM, fg=theme.TERM_TEXT, font=theme.MONO, width=10,
+                           height=4, wrap="none", bd=0, highlightthickness=0, padx=px(8),
+                           selectbackground=theme.TERM_SELECT, state="disabled")
+            text.grid(row=1, column=column, sticky="nsew", padx=(0, px(2)))
+            text.tag_configure("old", background=colour)
+            text.tag_configure("new", background=colour)
+            text.tag_configure("empty", background=EMPTY)
+            text.tag_configure("note", foreground=theme.TERM_MUTED, font=theme.UI)
+            text.tag_raise("sel")
+            text.configure(yscrollcommand=lambda *at, n=column: self.scrolled(n, "y", *at),
+                           xscrollcommand=lambda *at, n=column: self.scrolled(n, "x", *at))
+            self.titles.append(label)
+            self.texts.append(text)
+        self.scroll = theme.scrollbar(self, self.scroll_both)
+        self.scroll.grid(row=1, column=2, sticky="ns")
+
+    def scroll_both(self, *args):
+        for text in self.texts:
+            text.yview(*args)
+
+    def scrolled(self, number, way, first, last):
+        """Both sides always show the same lines."""
+        other = self.texts[1 - number]
+        view = other.yview if way == "y" else other.xview
+        if abs(view()[0] - float(first)) > 0.0001:
+            view("moveto", first)
+        if way == "y":
+            self.scroll.set(first, last)
+
+    def show(self, before, why, now, why_now, *titles_and_size):
+        """before and now: bytes, or None with the reason why."""
+        *titles, size_text = titles_and_size
+        sides = []
+        for data, reason in ((before, why), (now, why_now)):
+            lines = None if data is None else as_lines(data)
+            if data is not None and lines is None:
+                reason = f"Not text: {size_text(len(data))}"
+            sides.append((lines, reason))
+        (old, why), (new, why_now) = sides
+        if old is not None and new is not None:
+            if old == new and before != now:
+                titles = (titles[0], titles[1] + " (only line ends or encoding)")
+            left, right = side_by_side(old[:LINES], new[:LINES])
+            if max(len(old), len(new)) > LINES:
+                for side in (left, right):
+                    side.append((f"Only the first {LINES} lines are compared.", "note"))
+        else:
+            left = [(line, "") for line in old[:LINES]] if old is not None else [(why, "note")]
+            right = [(line, "") for line in new[:LINES]] if new is not None else [(why_now, "note")]
+        self.fill(left, right, *titles)
+
+    def fill(self, left, right, *titles):
+        for text, label, lines, title in zip(self.texts, self.titles, (left, right), titles):
+            label.configure(text=title)
+            text.configure(state="normal")
+            text.delete("1.0", "end")
+            parts = []
+            for line, tag in lines:
+                shown = line if len(line) <= WIDEST else line[:WIDEST] + " ..."
+                parts += [shown + "\n", tag]
+            if parts:
+                text.insert("end", *parts)
+            text.configure(state="disabled")
+        self.show_first_difference()
+
+    def show_first_difference(self):
+        places = [found[0] for text in self.texts for tag in ("old", "new", "empty")
+                  if (found := text.tag_nextrange(tag, "1.0"))]
+        if places:
+            line = min(int(str(place).split(".", maxsplit=1)[0]) for place in places)
+            for text in self.texts:
+                text.yview(max(line - 3, 0))
+
+
+class SnapshotView(tk.Frame):
+    def __init__(self, parent, app):
+        super().__init__(parent, bg=theme.LIST)
+        self.app = app
+        self.snapshots = app.changes.snapshots
+        self.rows = {}                # row -> (step, entry or None for the step itself)
+        self.looked_up = set()        # rows of steps whose files say how they are now
+        self.version = None
+        self.only_bookmarks = False
+        self.naming = None            # the step whose name is in the box
+
+        self.build_bar()
+        parts = tk.PanedWindow(self, orient="vertical", bg=theme.LINE, bd=0, sashwidth=px(4))
+        parts.pack(fill="both", expand=True)
+        self.tree = self.build_list(parts)
+        self.compare_pane = Compare(parts)
+        parts.add(self.compare_pane, stretch="always", minsize=px(80), height=px(200))
+        self.titles, self.texts = self.compare_pane.titles, self.compare_pane.texts
+        self.poll()
+
+    # Parts --------------------------------------------------------------
+
+    def build_bar(self):
+        bar = tk.Frame(self, bg=theme.LIST, padx=px(8), pady=px(4))
+        bar.pack(fill="x")
+
+        def button(icon, tip, command, label):
+            made = theme.IconButton(bar, icon, tip, command, label, look="List")
+            made.pack(side="left", padx=(0, px(4)))
+            return made
+        self.open_button = button("open", "Walk through the folder as it was (double-click)",
+                                  self.open_folder, "Open")
+        self.copy_button = button("copy", "Copy the old version (Ctrl+C). Then paste it anywhere",
+                                  self.copy, "Copy old")
+        self.star = button("star", "Keep this step for good", self.toggle_bookmark, "Bookmark")
+        self.name = tk.Entry(bar, bg=theme.FIELD, fg=theme.TEXT, insertbackground=theme.TEXT,
+                             font=theme.UI_SMALL, relief="flat", width=18)
+        self.name.bind("<Return>", self.name_entered)
+        self.name.bind("<FocusOut>", self.name_entered)
+        self.filter = button("view", "Show only steps with a bookmark", self.toggle_filter,
+                             "Bookmarks only")
+        self.note = tk.Label(self, bg=theme.LIST, fg=theme.MUTED, font=theme.UI_SMALL,
+                             anchor="w", justify="left", padx=px(12))
+        self.note.pack(fill="x")
+        self.note.bind("<Configure>",
+                       lambda e: self.note.configure(wraplength=e.width - px(24)))
+
+    def build_list(self, parts):
+        frame = tk.Frame(parts, bg=theme.LIST)
+        parts.add(frame, stretch="always", minsize=px(80), height=px(170))
+        tree = ttk.Treeview(frame, columns=("what", "now"), style="Bin.Treeview", height=4)
+        for col, text, width in (("#0", "Step / file", 240), ("what", "What happened", 130),
+                                 ("now", "Compared with now", 170)):
+            tree.heading(col, text=text, anchor="w")
+            tree.column(col, width=px(width), minwidth=px(60), anchor="w")
+        tree.tag_configure("faint", foreground=theme.FAINT)
+        scroll = theme.scrollbar(frame, tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        tree.pack(side="left", fill="both", expand=True)
+        tree.bind("<<TreeviewSelect>>", self.on_select)
+        tree.bind("<<TreeviewOpen>>", lambda e: self.look_up(tree.focus()))
+        for key in ("<Control-c>", "<Control-C>"):       # C with Shift or Caps Lock
+            tree.bind(key, self.copy)
+        self.app.bind_drag(tree)
+        tree.bind("<Double-1>", self.open_folder)
+        return tree
+
+    # The list -----------------------------------------------------------
+
+    def poll(self):
+        """Steps are saved in the background: show them once they are."""
+        if self.version != self.snapshots.version:
+            self.show()
+        self.job = self.after(300, self.poll)
+
+    def destroy(self):
+        self.after_cancel(self.job)
+        self.naming = None            # leaving the name box saves nothing now
+        super().destroy()
+
+    def show(self):
+        """Fill the list again, newest step first."""
+        self.version = self.snapshots.version
+        was_open = {row for row in self.tree.get_children() if self.tree.item(row, "open")}
+        selected = self.tree.selection()
+        at = self.tree.yview()[0]
+        self.tree.delete(*self.tree.get_children())
+        self.rows.clear()
+        self.looked_up.clear()
+        shell_icons.new_folder_shown()
+        with self.snapshots.lock:
+            steps = [step for step in reversed(self.snapshots.steps)
+                     if step.bookmark is not None or not self.only_bookmarks]
+        for step in steps:
+            self.add_step(step)
+        for row in was_open:
+            if self.tree.exists(row):
+                self.tree.item(row, open=True)
+                self.look_up(row)
+        self.tree.selection_set([row for row in selected if self.tree.exists(row)])
+        self.tree.yview_moveto(at)
+        self.on_select()
+
+    def add_step(self, step):
+        row = str(step.number)
+        day = datetime.fromtimestamp(step.when)
+        time_text = day.strftime("%H:%M" if day.date() == datetime.now().date() else "%d %b %H:%M")
+        text = f"{step.number}  {step.line}" if step.number > 0 else step.line
+        if step.bookmark is not None:
+            text = f"\u2605 {step.bookmark}  ({text})" if step.bookmark else f"\u2605 {text}"
+        self.tree.insert("", "end", iid=row, text=text, values=(
+            self.app.count_text(len(step.entries) + step.more), time_text))
+        self.rows[row] = (step, None)
+        for number, entry in enumerate(step.entries):
+            what = KINDS[entry.kind]
+            kept = entry.content is not None
+            if not kept and entry.kind != "added" and not entry.is_dir:
+                what += ", not kept"
+            child = f"{row}/{number}"
+            self.tree.insert(row, "end", iid=child, text=step.shown(entry.path),
+                             image=shell_icons.look_up(entry.path, entry.is_dir)[0],
+                             values=(what, ""), tags=() if kept else ("faint",))
+            self.rows[child] = (step, entry)
+        if step.more:
+            child = f"{row}/more"
+            self.tree.insert(row, "end", iid=child, tags=("faint",),
+                             text=f"{step.more} more files, not kept")
+            self.rows[child] = (step, None)
+
+    def look_up(self, row):
+        """Say how the files of this step are now."""
+        if row not in self.rows or "/" in row or row in self.looked_up:
+            return
+        self.looked_up.add(row)
+        for child in self.tree.get_children(row)[:AT_ONCE]:
+            self.tell_now(child)
+
+    def tell_now(self, row):
+        step, entry = self.rows[row]
+        if entry is None:
+            return None
+        status, place = self.snapshots.now(step, entry)
+        self.tree.set(row, "now", status)
+        return status, place
+
+    def on_select(self, _event=None):
+        rows = [row for row in self.tree.selection() if row in self.rows]
+        chosen = self.chosen()
+        self.copy_button.set_enabled(any(self.has_content(*pair) for pair in chosen))
+        steps = {self.rows[row][0].number: self.rows[row][0] for row in rows}
+        step = next(iter(steps.values())) if len(steps) == 1 else None
+        self.open_button.set_enabled(step is not None and step.after is not None)
+        self.show_star(step)
+        self.tell(self.about(chosen))
+        if rows:
+            self.app.drop_selection()
+        if len(rows) == 1 and self.rows[rows[0]][1] is not None:
+            self.compare(rows[0])
+        else:
+            self.compare_pane.fill([], [], "BEFORE", "NOW")
+
+    def about(self, chosen):
+        if self.snapshots.problem:
+            return self.snapshots.problem
+        if not self.snapshots.steps:
+            return "Nothing yet. Once a command changes a file, its old version is here."
+        if self.only_bookmarks and not self.rows:
+            return "No bookmarks yet. Select a step and click Bookmark."
+        if len(chosen) == 1 and chosen[0][1] is None:
+            if chosen[0][0].after is None:
+                return ("This step is from before project8 kept whole folders, so it can't be"
+                        " opened. Ctrl+C copies its old files.")
+            return ("Double-click to open the folder as it was. Ctrl+C copies only the old files"
+                    " of this step, in a folder.")
+        return f"{HINT} Using {self.app.size_text(self.snapshots.space())}."
+
+    def tell(self, text):
+        self.note.configure(text=text)
+
+    def chosen(self):
+        """[(step, entry or None)]; a selected step stands for all its files."""
+        rows = [row for row in self.tree.selection() if row in self.rows]
+        return [self.rows[row] for row in rows
+                if "/" not in row or (row.split("/")[0] not in rows and self.rows[row][1])]
+
+    @staticmethod
+    def has_content(step, entry):
+        return any(one.content for one in (step.entries if entry is None else [entry]))
+
+    def open_folder(self, event=None):
+        """Double-click or Open: the whole folder, in a tab of its own."""
+        if event is not None and "indicator" in self.tree.identify_element(event.x, event.y):
+            return None               # the small arrow
+        step = self.selected_step()
+        if step is not None and step.after is not None:
+            rows = [row for row in self.tree.selection() if "/" in row]
+            self.app.open_snapshot(step, self.rows[rows[0]][1] if len(rows) == 1 else None)
+        return "break"
+
+    # Copying ------------------------------------------------------------
+
+    def copy(self, _event=None):
+        chosen = [pair for pair in self.chosen() if self.has_content(*pair)]
+        if not chosen:
+            self.tell("Nothing to copy: the old content of that wasn't kept.")
+            return "break"
+        try:
+            paths = self.snapshots.copies(chosen)
+        except OSError as err:
+            self.tell(f"Could not make the copy: {err.strerror or err}")
+            return "break"
+        if not paths:
+            self.tell("The kept content is damaged or gone.")
+        elif self.app.file_clipboard.put(paths, False):
+            self.tell(f"Copied {self.app.count_text(len(paths))}."
+                      " Ctrl+V in the file list pastes; nothing there is replaced.")
+            self.app.update_toolbar()
+        else:
+            self.tell("Another program is using the clipboard. Try again.")
+        return "break"
+
+    # Bookmarks ----------------------------------------------------------
+
+    def show_star(self, step):
+        """The star and the name box, for the selected step."""
+        self.star.set_enabled(step is not None)
+        marked = step is not None and step.bookmark is not None
+        self.star.set_icon("star_full" if marked else "star",
+                           "Take the bookmark away" if marked else "Keep this step for good")
+        if marked:
+            if self.naming is not step:
+                self.name.delete(0, "end")
+                self.name.insert(0, step.bookmark)
+            self.name.pack(side="left", padx=(0, px(4)), after=self.star)
+        else:
+            self.name.pack_forget()
+        self.naming = step if marked else None
+
+    def selected_step(self):
+        steps = {self.rows[row][0].number: self.rows[row][0]
+                 for row in self.tree.selection() if row in self.rows}
+        return next(iter(steps.values())) if len(steps) == 1 else None
+
+    def mark(self, step, name):
+        try:
+            self.snapshots.set_bookmark(step, name)
+        except OSError as err:
+            self.tell(f"Could not save the bookmark: {err.strerror or err}")
+            return
+        self.show()
+        if self.snapshots.space(bookmarks_only=True) > 0.8 * ALL:
+            self.tell("Bookmarks fill most of the 500 MB. Take some away to keep more steps.")
+
+    def toggle_bookmark(self):
+        step = self.selected_step()
+        if step is None:
+            return
+        self.mark(step, "" if step.bookmark is None else None)
+        if step.bookmark is not None:
+            self.name.focus_set()     # a name is optional
+
+    def name_entered(self, event):
+        step = self.naming
+        name = self.name.get().strip() if step else ""
+        if step is not None and step.bookmark is not None and name != step.bookmark:
+            self.mark(step, name)
+        if event.keysym == "Return":
+            self.tree.focus_set()
+        return "break"
+
+    def toggle_filter(self):
+        self.only_bookmarks = not self.only_bookmarks
+        self.filter.face.configure(text="Show all" if self.only_bookmarks else "Bookmarks only")
+        self.show()
+
+    # BEFORE and NOW -----------------------------------------------------
+
+    def compare(self, row):
+        step, entry = self.rows[row]
+        status, place = self.tell_now(row)
+        titles = (step.label().upper() if step.number > 0 else "BEFORE",
+                  f"NOW: {status}" if place else "NOW: gone")
+        if entry.is_dir or entry.kind == "added":
+            before = None
+            why = "A folder" if entry.is_dir else "This file did not exist before this step."
+        else:
+            before = self.snapshots.read(entry)
+            why = "Not kept: over 5 MB, or it could not be read in time."
+        now, why_now = None, "It is not there any more."
+        if place is not None:
+            why_now = "A folder"
+            if place.is_file():
+                try:
+                    now = place.read_bytes() if place.stat().st_size <= BIGGEST else None
+                    why_now = "Too big to show (over 5 MB)."
+                except OSError as err:
+                    why_now = str(err.strerror or err)
+        self.compare_pane.show(before, why, now, why_now, *titles, self.app.size_text)
+`````
+
+### old_folder.py
+
+`````python
+"""A folder as it was: what the Snapshots tab opens.
+
+Each step only keeps a list of the files that were there (snapshots.py). What
+was in them is put together when you ask for it:
+
+    a file that a later command changed or removed    its kept old content
+    a file nobody touched since                       the file itself, as it is now
+    a file changed outside project8 since             gone: it is shown in grey
+
+Workspace is a copy of such a folder that can be changed, with a terminal in
+it. Saving it makes a new snapshot; the one it came from stays as it was."""
+
+import os
+import re
+import shutil
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from snapshots import (AT_ONCE, BIGGEST, ONE_STEP, Entry, File, Snapshot, add_parents, grab,
+                       look_of)
+
+
+class OldFolder:
+    """A step's folder, before or after its command."""
+
+    def __init__(self, snapshots, step, after):
+        self.snapshots = snapshots
+        self.step = step
+        self.after = after
+        self.files = snapshots.read_tree(step.after if after else step.before) or {}
+        self.version = None
+        self.contents = {}            # (path, size, time) -> content name
+        self.moves = []               # (when, old path, new path), oldest first
+        self.changes = {}             # path in the folder -> what the step did to it
+        for entry in step.entries:
+            for path, what in self._changed(entry):
+                if path.is_relative_to(step.folder):
+                    self.changes[str(path.relative_to(step.folder))] = what
+
+    def _changed(self, entry):
+        if self.after:
+            if entry.to:
+                yield entry.to, "moved"
+            elif entry.kind in ("added", "changed"):
+                yield entry.path, entry.kind
+        elif entry.kind != "added":
+            yield entry.path, "moved" if entry.to else entry.kind
+
+    def label(self):
+        if self.step.number < 0:
+            return re.sub(r'[<>:"/\\|?*]', "_", self.step.bookmark or "snapshot").strip(" .")
+        return f"{'after' if self.after else 'before'} step {self.step.number}"
+
+    def inside(self, folder=""):
+        """[(name, its path in the folder, File)], folders first."""
+        found = [(os.path.basename(path), path, file) for path, file in self.files.items()
+                 if os.path.dirname(path) == folder]
+        return sorted(found, key=lambda one: (one[2].kind == "file", one[0].lower()))
+
+    def change_in(self, path):
+        """What the step did to this file, or "inside" for a folder around one."""
+        what = self.changes.get(path)
+        if what is None and any(other.startswith(path + "\\") for other in self.changes):
+            return "inside"
+        while what is None and path:             # cp -r: only the folder is noted
+            path = os.path.dirname(path)
+            what = "added" if self.changes.get(path) == "added" else None
+        return what
+
+    # What was in a file -------------------------------------------------
+
+    def _learn(self):
+        """Look through the steps for old content and for files that moved."""
+        if self.version == self.snapshots.version:
+            return
+        self.version = self.snapshots.version
+        self.contents.clear()
+        self.moves.clear()
+        with self.snapshots.lock:
+            steps = list(self.snapshots.steps)
+        for step in steps:
+            later = step.number > self.step.number or (step is self.step and not self.after)
+            for entry in step.entries:
+                for path in (entry.path, entry.to):
+                    if path and entry.content:
+                        key = (str(path).lower(), entry.size, entry.time)
+                        self.contents[key] = entry.content
+                if entry.to and later and step.number > 0 and self.step.number > 0:
+                    self.moves.append((entry.path, entry.to))
+
+    def source(self, path):
+        """Where its content is: the name of kept content, a Path, or None."""
+        file = self.files[path]
+        if file.kind != "file":
+            return None
+        if file.content:
+            return file.content
+        self._learn()
+        place = self.step.folder / path
+        places = [place]
+        for old, new in self.moves:
+            if place.is_relative_to(old):
+                place = new / place.relative_to(old)
+                places.append(place)
+        for place in places:
+            kept = self.contents.get((str(place).lower(), file.size, file.time))
+            if kept:
+                return kept
+        for place in reversed(places):
+            try:
+                if look_of(place) == (file.size, file.time):
+                    return place
+            except OSError:
+                continue
+        return None
+
+    def read(self, path):
+        source = self.source(path)
+        if isinstance(source, Path):
+            try:
+                return source.read_bytes()
+            except OSError:
+                return None
+        return source and self.snapshots.read_content(source)
+
+    def below(self, path):
+        """The files in this folder and in the ones inside it."""
+        start = path + "\\" if path else ""
+        return [one for one in self.files if one.startswith(start)]
+
+    def write(self, path, target):
+        """Put the old file at target, with its old time. False: not there any more,
+        or too big."""
+        file = self.files[path]
+        data = self.read(path) if file.size <= BIGGEST else None
+        if data is None:
+            return False
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        os.utime(target, ns=(file.time, file.time))
+        return True
+
+    def write_all(self, folder, path=""):
+        """The folder at path, with everything in it, becomes folder. Returns
+        what could not be written."""
+        folder.mkdir(parents=True, exist_ok=True)
+        files, missing = [], []
+        for one in self.below(path):
+            kind = self.files[one].kind
+            target = folder / (os.path.relpath(one, path) if path else one)
+            if kind == "file":
+                files.append((one, target))
+            elif kind == "folder":
+                target.mkdir(parents=True, exist_ok=True)
+            else:                                # never looked into
+                missing.append(one)
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            done = pool.map(lambda pair: self.write(*pair), files)
+            missing += [one for (one, _), worked in zip(files, done) if not worked]
+        return missing
+
+    def copies(self, paths):
+        """Write these files or folders somewhere, for the clipboard or a drag."""
+        made, missing = [], []
+        base = self.snapshots.new_out()
+        for number, path in enumerate(paths):
+            target = base / str(number) / self.label() / os.path.basename(path)
+            if self.files[path].kind == "file":
+                if self.write(path, target):
+                    made.append(target)
+                else:
+                    missing.append(path)
+            elif self.files[path].kind == "folder":
+                missing += self.write_all(target, path)
+                made.append(target)
+            else:
+                missing.append(path)
+        return made, missing
+
+
+class Workspace:
+    """A copy of an old folder that can be changed."""
+
+    def __init__(self, old):
+        self.old = old
+        name = f"{'Step ' + str(old.step.number) if old.step.number > 0 else old.label()}"
+        self.base = old.snapshots.new_workspace()
+        self.folder = (self.base.resolve()
+                       / f"{name} - {old.step.folder.name or 'drive'}")
+        self.missing = []             # files of the old folder that are not in the copy
+        self.numbers = {}             # Windows' number of a file -> its old path
+        self.renamed = {}             # new path -> old path, from compared()
+        self.saved = {}               # the files when last saved: {path: File}
+        self.problem = ""
+        self.ready = False
+        threading.Thread(target=self._fill, daemon=True).start()
+
+    def _fill(self):
+        try:
+            self.missing = self.old.write_all(self.folder)
+            self.saved = self.now()
+            for path, file in self.saved.items():
+                if file.kind == "file":
+                    self.numbers[os.stat(self.folder / path).st_ino] = path
+        except OSError as err:
+            self.problem = f"Could not make the copy: {err.strerror or err}"
+        self.ready = True
+
+    def now(self):
+        """{path: File} of what is in it."""
+        found, todo = {}, [""]
+        while todo:
+            folder = todo.pop()
+            try:
+                with os.scandir(self.folder / folder) as entries:
+                    for entry in entries:
+                        path = os.path.join(folder, entry.name)
+                        info = entry.stat(follow_symlinks=False)
+                        if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+                            found[path] = File("folder")
+                            todo.append(path)
+                        else:
+                            found[path] = File("file", info.st_size, info.st_mtime_ns)
+            except OSError:
+                continue              # it is being changed: look again later
+        return found
+
+    def is_changed(self, files):
+        return self.ready and files != self.saved
+
+    def compared(self, files):
+        """{path: what happened to it}, against the old folder."""
+        found = {}
+        for path, file in files.items():
+            old = self.old.files.get(path)
+            if old is None:
+                found[path] = "added"
+            elif file.kind == "file" and (old.size, old.time) != (file.size, file.time):
+                found[path] = "changed"
+        gone = set(self.missing)
+        found.update((path, "removed") for path in self.old.files
+                     if path not in files and path not in gone)
+        self.renamed.clear()
+        for path in [path for path, what in found.items() if what == "added"]:
+            try:
+                old = self.numbers.get(os.stat(self.folder / path).st_ino)
+            except OSError:
+                continue
+            if found.get(old) == "removed":
+                del found[old]
+                found[path] = "moved"
+                self.renamed[path] = old
+        return found
+
+    def save(self, name):
+        """Make a new snapshot of it, in the background."""
+        files = self.now()
+        self.saved = files
+        self.old.snapshots.do(f"'{name}'", lambda: self._save(name, files))
+
+    def _save(self, name, files):
+        """Everything small in it is stored, so it needs no other step."""
+        old, snapshots, folder = self.old, self.old.snapshots, self.old.step.folder
+        used = 0
+
+        def store(content):
+            nonlocal used
+            if content is None or used + len(content.data) > ONE_STEP:
+                return None
+            used += len(content.data)
+            snapshots.store(content)
+            return content.name
+
+        after, moved = {}, {}
+        real = [path for path, file in files.items() if file.kind == "file"]
+        with ThreadPoolExecutor(AT_ONCE) as pool:
+            for start in range(0, len(real), 2 * AT_ONCE):
+                part = real[start:start + 2 * AT_ONCE]
+                for path, content in zip(part, pool.map(lambda one: grab(self.folder / one), part)):
+                    file = files[path]
+                    after[path] = File("file", file.size, file.time, store(content))
+        for path, file in files.items():
+            if file.kind != "file":
+                after[path] = file
+            elif path not in old.files:
+                try:
+                    was = self.numbers.get(os.stat(self.folder / path).st_ino)
+                except OSError:
+                    continue
+                if was and was not in files:
+                    moved[was] = path
+        gone = set(self.missing)
+        for path in gone:                        # not copied, so not removed either
+            after.setdefault(path, old.files[path])
+            add_parents(after, path)
+
+        before, entries = {}, []
+        for path, file in old.files.items():
+            now = after.get(path)
+            if file.kind != "file" or path in gone:
+                before[path] = file
+            elif now and (now.size, now.time) == (file.size, file.time):
+                before[path] = now
+            else:
+                source = old.source(path)
+                content = source if isinstance(source, str) else source and store(grab(source))
+                before[path] = File("file", file.size, file.time, content)
+            kind = None
+            if now is None:
+                kind = "removed"
+            elif file.kind == "file" and before[path].content != now.content:
+                kind = "changed"
+            if kind and not (file.kind == "folder" and old.below(path)):
+                entries.append(Entry(
+                    folder / path, "moved" if path in moved else kind,
+                    folder / moved[path] if path in moved else None,
+                    before[path].content, file.size, file.kind != "file", file.time))
+        entries += [Entry(folder / path, "added", is_dir=file.kind != "file")
+                    for path, file in after.items()
+                    if path not in old.files and path not in moved.values()
+                    and after_parent_is_old(path, old.files)]
+
+        step = old.step
+        came_from = f"step {step.number}" if step.number > 0 else step.bookmark or "a snapshot"
+        snapshots.add_saved(Snapshot(
+            0, f"from {came_from}", folder, time.time(), entries, bookmark=name,
+            before=snapshots.store_tree(before), after=snapshots.store_tree(after),
+            holds=sorted({file.content for tree in (before, after) for file in tree.values()
+                          if file.content})))
+
+    def remove(self):
+        self.old.snapshots.remove_workspace(self.base, self.old.step.folder)
+
+
+def after_parent_is_old(path, old):
+    """Of a new folder only the folder itself is listed, not all that is in it."""
+    parent = os.path.dirname(path)
+    return not parent or parent in old
+`````
+
+### snapshot_folder.py
+
+`````python
+"""A tab with the folder of a snapshot, to walk through like the file list.
+
+Green is new, yellow changed or renamed, red removed by the command. Drag a file
+to the file list, or use Ctrl+C and Ctrl+V: that puts a copy there.
+
+"Open terminal" makes a copy of the folder to work in, with a terminal that goes
+with this tab like the others go with the file list. From then on the tab
+shows that copy, compared with the old folder, also when you type  compare .
+"Save as new snapshot" keeps it (old_folder.py)."""
+
+import os
+import time
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox, ttk
+
+import shell_icons
+import theme
+from old_folder import OldFolder, Workspace
+from snapshot_tab import Compare
+from snapshots import BIGGEST
+from theme import px
+
+COLOURS = {"added": "#1D3B29", "changed": "#4A421D", "moved": "#4A421D", "removed": "#4A1F24"}
+WORDS = {"added": "New", "changed": "Changed", "moved": "Renamed", "removed": "Removed",
+         "inside": "Changes inside"}
+COLUMNS = (("#0", "Name", 220, "w"), ("state", "In this step", 120, "w"),
+           ("modified", "Date modified", 140, "w"), ("type", "Type", 125, "w"),
+           ("size", "Size", 75, "e"))
+MOST_LINES = 100                  # that compare prints
+LOOK_AGAIN = 1000                 # ms between two looks at the copy
+
+
+class FolderView(tk.Frame):
+    def __init__(self, parent, app, step):
+        super().__init__(parent, bg=theme.LIST)
+        self.app = app
+        self.step = step
+        self.snapshots = app.changes.snapshots
+        # A command that only made files has nothing to show before it
+        only_new = all(entry.kind in ("added", "moved") for entry in step.entries)
+        self.old = OldFolder(self.snapshots, step, step.number < 0 or only_new)
+        self.at = ""                  # the folder being shown, inside the snapshot
+        self.rows = {}                # row (the path in the snapshot) -> File
+        self.work = None              # the Workspace, once a terminal was opened
+        self.pane = None              # that terminal
+        self.files = {}               # work: what is in it, when last looked
+        self.followed = None          # work: the folder its terminal was in
+        self.waiting = False          # work: it is still being filled
+        self.job = None
+
+        self.build_bar()
+        self.parts = tk.PanedWindow(self, orient="vertical", bg=theme.LINE, bd=0,
+                                    sashwidth=px(4))
+        self.parts.pack(fill="both", expand=True)
+        self.tree = self.build_list()
+        self.compare = Compare(self.parts)
+        self.parts.add(self.compare, stretch="always", minsize=px(80), height=px(170), hide=True)
+        self.show()
+
+    def build_bar(self):
+        bar = tk.Frame(self, bg=theme.LIST, padx=px(8), pady=px(4))
+        bar.pack(fill="x")
+
+        def button(icon, tip, command, label=""):
+            made = theme.IconButton(bar, icon, tip, command, label, look="List")
+            made.pack(side="left", padx=(0, px(4)))
+            return made
+        self.up = button("up", "Up one folder (Backspace)", self.go_up)
+        self.sides = [theme.TabButton(bar, text, lambda after=after: self.set_side(after))
+                      for after, text in ((False, "Before"), (True, "After"))]
+        if self.step.number > 0:
+            for side in self.sides:
+                side.pack(side="left", padx=(0, px(4)))
+        self.copy_button = button("copy", "Copy (Ctrl+C). Then paste it in the file list",
+                                  self.copy, "Copy")
+        self.terminal_button = button("process", "Work in a copy of this folder",
+                                      self.open_terminal, "Open terminal")
+        self.name = tk.Entry(bar, bg=theme.FIELD, fg=theme.TEXT, insertbackground=theme.TEXT,
+                             font=theme.UI_SMALL, relief="flat", width=18)
+        self.name.bind("<Return>", lambda e: self.save())
+        self.save_button = theme.IconButton(bar, "star", "Keep this copy as a snapshot of its own."
+                                            " The old one stays as it is", self.save,
+                                            "Save as new snapshot", look="List")
+        self.note = tk.Label(self, bg=theme.LIST, fg=theme.MUTED, font=theme.UI_SMALL,
+                             anchor="w", justify="left", padx=px(12))
+        self.note.pack(fill="x")
+        self.note.bind("<Configure>",
+                       lambda e: self.note.configure(wraplength=e.width - px(24)))
+
+    def build_list(self):
+        frame = tk.Frame(self.parts, bg=theme.LIST)
+        self.parts.add(frame, stretch="always", minsize=px(80))
+        tree = ttk.Treeview(frame, columns=[col for col, *_ in COLUMNS[1:]],
+                            style="Bin.Treeview", height=4)
+        for col, text, width, anchor in COLUMNS:
+            tree.heading(col, text=text, anchor=anchor)
+            tree.column(col, width=px(width), minwidth=px(60), anchor=anchor, stretch=col == "#0")
+        for what, colour in COLOURS.items():
+            tree.tag_configure(what, background=colour)
+        tree.tag_configure("inside", foreground="#E8D48A")
+        tree.tag_configure("faint", foreground=theme.FAINT)
+        tree.tag_configure("match", background="#5A4A00")
+        tree.tag_configure("doomed", background="#5A1D1D", foreground="#FFB3AD")
+        scroll = theme.scrollbar(frame, tree.yview)
+        tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        tree.pack(side="left", fill="both", expand=True)
+        self.app.bind_drag(tree, files=True)
+        tree.dragged = self.dragged              # GUI-interface asks this for the files
+        tree.bind("<<TreeviewSelect>>", self.on_select)
+        tree.bind("<Double-1>", self.on_double_click)
+        tree.bind("<Return>", self.on_double_click)
+        tree.bind("<BackSpace>", lambda e: self.go_up())
+        for key in ("<Control-c>", "<Control-C>"):
+            tree.bind(key, self.copy)
+        return tree
+
+    def tell(self, text):
+        self.note.configure(text=text)
+
+    # The list -----------------------------------------------------------
+
+    def title(self):
+        return self.step.bookmark or "Snapshot" if self.step.number < 0 else f"Step {self.step.number}"
+
+    def set_side(self, after):
+        if self.work is None and after != self.old.after:
+            self.old = OldFolder(self.snapshots, self.step, after)
+            if self.at and self.at not in self.old.files:
+                self.at = ""
+            self.show()
+
+    def content_of_folder(self):
+        """[(name, path, File, what happened to it, can it be read?)]"""
+        if self.work is None:
+            return [(name, path, file, self.old.change_in(path),
+                     file.kind != "file" or self.old.source(path) is not None)
+                    for name, path, file in self.old.inside(self.at)]
+        changed = self.work.compared(self.files)
+        # What you removed is listed too, in red
+        gone = {path: self.old.files[path] for path, what in changed.items()
+                if what == "removed" and path not in self.files}
+        found = [(os.path.basename(path), path, file, self.state_of(path, changed), True)
+                 for path, file in {**self.files, **gone}.items()
+                 if os.path.dirname(path) == self.at]
+        return sorted(found, key=lambda one: (one[2].kind == "file", one[0].lower()))
+
+    @staticmethod
+    def state_of(path, changed):
+        what = changed.get(path)
+        if what is None and any(one.startswith(path + "\\") for one in changed):
+            return "inside"
+        return what
+
+    def show_changes(self, place=None):
+        """The command  compare : show this tab, and return what to print. place:
+        only this file, next to how it was."""
+        self.files = self.work.now()
+        self.app.show_view(self)
+        changed = self.work.compared(self.files)
+        if place is not None:
+            path = (str(place.relative_to(self.work.folder))
+                    if place.is_relative_to(self.work.folder) else "")
+            if path not in self.files and path not in changed:
+                raise ValueError(f"there is no {place.name} here or in the snapshot")
+            self.go_to(os.path.dirname(path), path)
+            return [f"{WORDS.get(changed.get(path), 'Not changed')}: {path}"]
+        self.leave_removed()
+        self.show()
+        # Of a removed or new folder one line is enough
+        tops = [path for path, what in changed.items()
+                if changed.get(os.path.dirname(path)) != what or what not in ("added", "removed")]
+        lines = [f"  {WORDS[changed[path]]:<9}" + (f"{self.work.renamed[path]} -> " if
+                 path in self.work.renamed else "") + path
+                 for path in sorted(tops, key=lambda one: (changed[one], one.lower()))]
+        if len(lines) > MOST_LINES:
+            lines[MOST_LINES:] = [f"  ... and {len(lines) - MOST_LINES} more"]
+        if self.work.missing:
+            left = ", ".join(sorted(self.work.missing)[:10])
+            more = ", ..." if len(self.work.missing) > 10 else ""
+            lines.append(f"Not in this copy (over 5 MB, or not kept): {left}{more}")
+        if not changed:
+            return [f"Nothing changed since you opened {self.title()}.", *lines]
+        return [f"Changed since you opened {self.title()}:", *lines]
+
+    def show(self):
+        """Fill the list with the folder self.at."""
+        selected = self.tree.selection()
+        self.tree.delete(*self.tree.get_children())
+        self.rows.clear()
+        shell_icons.new_folder_shown()
+        unreadable = 0
+        for name, path, file, what, readable in self.content_of_folder():
+            is_dir = file.kind != "file"
+            icon, kind = shell_icons.look_up(self.step.folder / path, is_dir)
+            state = WORDS.get(what, "")
+            if not readable:
+                state = f"{state}, not kept" if state else "Not kept"
+                unreadable += 1
+            elif file.kind == "closed":
+                state = "Not looked into"
+            when = (time.strftime("%#m/%#d/%Y %#I:%M %p", time.localtime(file.time / 1e9))
+                    if file.time else "")
+            tags = [what] if what else []
+            if not readable or file.kind == "closed":
+                tags.append("faint")
+            self.tree.insert("", "end", iid=path, text=name, image=icon, tags=tags,
+                             values=(state, when, kind, "" if is_dir else self.app.size_text(file.size)))
+            self.rows[path] = file
+        self.tree.selection_set([row for row in selected if row in self.rows])
+        for side, after in zip(self.sides, (False, True)):
+            side.set_active(self.old.after == after)
+        self.up.set_enabled(bool(self.at))
+        self.explain(unreadable)
+
+    def explain(self, unreadable=0):
+        place = str(self.step.folder / self.at) if self.at else str(self.step.folder)
+        if self.work is not None:
+            state = ("●  Not saved.  " if self.unsaved() else "") + "A copy to work in, from "
+            text = f"{state}{place}. Your real files stay as they are. Type compare to list changes."
+            if self.work.missing:
+                text += (f" {self.app.count_text(len(self.work.missing))} left out:"
+                         " over 5 MB, or not kept.")
+        else:
+            when = "Saved by you" if self.step.number < 0 else (
+                f"{'After' if self.old.after else 'Before'}  {self.step.line}")
+            text = f"{place}   {when}"
+            if unreadable:
+                text += (f"   Grey: {unreadable} not kept (changed outside project8 since,"
+                         " or over 5 MB).")
+        self.tell(text)
+
+    def go_to(self, folder, select=None):
+        self.at = folder
+        self.show()
+        if select in self.rows:
+            self.tree.selection_set(select)
+            self.tree.see(select)
+
+    def go_up(self):
+        if self.at:
+            self.visit(os.path.dirname(self.at))
+
+    def on_double_click(self, _event=None):
+        chosen = self.tree.selection()
+        if (len(chosen) == 1 and self.rows[chosen[0]].kind == "folder"
+                and (self.work is None or chosen[0] in self.files)):
+            self.visit(chosen[0])
+        return "break"
+
+    def visit(self, folder):
+        """Go to a folder, with a cd in its terminal if there is one."""
+        pane = self.pane
+        if pane not in self.app.terminals.items or not pane.is_free():
+            self.go_to(folder, self.at)
+            return
+        place = self.work.folder / folder
+        if pane.real:
+            pane.go(place)
+        elif place == pane.cwd.parent:
+            pane.run_command("cd ..")
+        else:
+            pane.run_command(f"cd {pane.names_for([place])}")
+
+    # What its terminal asks, as others ask the file list -------------------
+
+    def follow(self, folder):
+        """After each command: show the terminal's folder and what changed."""
+        if self.work is None or not self.winfo_exists():
+            return
+        self.files = self.work.now()
+        folder = folder.resolve()
+        if folder != self.followed and folder.is_relative_to(self.work.folder):
+            self.followed = folder
+            name = str(folder.relative_to(self.work.folder))
+            self.go_to("" if name == "." else name, self.at)
+        else:
+            self.leave_removed()
+            self.show()
+
+    def leave_removed(self):
+        while self.at and self.at not in self.files:
+            self.at = os.path.dirname(self.at)
+
+    def selected_paths(self):
+        return [self.work.folder / path for path in self.tree.get_children()
+                if path in self.tree.selection() and path in self.files]
+
+    def highlight(self, paths, tag="match"):
+        """Colour these rows until the list is filled again. Returns how many."""
+        rows = [str(path.relative_to(self.work.folder)) for path in paths
+                if path.is_relative_to(self.work.folder)]
+        rows = [row for row in rows if row in self.rows]
+        for row in rows:
+            self.tree.item(row, tags=(tag,))
+        if rows:
+            self.tree.see(rows[0])
+        return len(rows)
+
+    # One file, then and now ---------------------------------------------
+
+    def on_select(self, _event=None):
+        chosen = self.tree.selection()
+        self.copy_button.set_enabled(bool(chosen))
+        if chosen:
+            self.app.drop_selection()
+        is_file = len(chosen) == 1 and self.rows[chosen[0]].kind == "file"
+        self.parts.paneconfigure(self.compare, hide=not is_file)
+        if is_file:
+            self.compare_file(chosen[0])
+
+    def compare_file(self, path):
+        if self.work is not None:
+            self.compare_copy(path)
+            return
+        then, why = None, "Not kept."
+        if self.rows[path].size <= BIGGEST:
+            then = self.old.read(path)
+        else:
+            why = "Too big to show (over 5 MB)."
+        place = self.step.folder / path
+        now, why_now = None, "There is no file with this name now."
+        if place.is_file():
+            why_now = "Too big to show (over 5 MB)."
+            if place.stat().st_size <= BIGGEST:
+                now = self.read(place)
+        state = ""
+        if then is not None and now is not None:
+            state = ": same" if then == now else ": different"
+        self.compare.show(then, why, now, why_now, self.old.label().upper(), f"NOW{state}",
+                          self.app.size_text)
+
+    def compare_copy(self, path):
+        """In a copy: how the file was when you opened it, and how it is there now."""
+        was = self.work.renamed.get(path, path)
+        old = new = None
+        if was in self.old.files and self.old.files[was].size <= BIGGEST:
+            old = self.old.read(was)
+        place = self.work.folder / path
+        if place.is_file() and place.stat().st_size <= BIGGEST:
+            new = self.read(place)
+        state = "" if old is None or new is None else ": same" if old == new else ": different"
+        self.compare.show(
+            old, "Not kept." if was in self.old.files else "This file is new.",
+            new, "Too big to show (over 5 MB)." if place.exists() else "You removed it.",
+            f"{self.title().upper()}" + (f": {was}" if was != path else ""),
+            f"YOUR COPY{state}", self.app.size_text)
+
+    @staticmethod
+    def read(path):
+        try:
+            return path.read_bytes()
+        except OSError:
+            return None
+
+    # Out of the snapshot --------------------------------------------------
+
+    def files_for(self, paths):
+        """Real files with the content of these rows."""
+        if self.work is not None:
+            there = [path for path in paths if path in self.files]
+            gone = [path for path in paths if path not in self.files]
+            return ([self.work.folder / path for path in there]
+                    + (self.old.copies(gone)[0] if gone else []))
+        try:
+            made, missing = self.old.copies(paths)
+        except OSError as err:
+            self.tell(f"Could not make the copy: {err.strerror or err}")
+            return []
+        if missing:
+            self.tell(f"Left out: {self.app.count_text(len(missing))} not kept or over 5 MB.")
+        return made
+
+    def dragged(self, row):
+        """GUI-interface.on_drag_motion: this row is being dragged."""
+        made = self.files_for([row])
+        return made[0] if made else None
+
+    def copy(self, _event=None):
+        chosen = self.tree.selection()
+        made = self.files_for(chosen) if chosen else []
+        if made and self.app.file_clipboard.put(made, False):
+            self.tell(f"Copied {self.app.count_text(len(made))}."
+                      " Ctrl+V in the file list pastes; nothing there is replaced.")
+            self.app.update_toolbar()
+        elif made:
+            self.tell("Another program is using the clipboard. Try again.")
+        return "break"
+
+    # A copy to work in ----------------------------------------------------
+
+    def open_terminal(self):
+        if self.work is not None:
+            if not self.waiting:
+                self.show_terminal()
+            return
+        self.waiting = True
+        self.terminal_button.set_enabled(False)
+        self.tell("Making a copy to work in ...")
+        self.work = Workspace(self.old)
+        self.poll()
+
+    def show_terminal(self):
+        terminals = self.app.terminals
+        if self.pane not in terminals.items:
+            start = self.work.folder / self.at
+            self.pane = terminals.open(terminals.active.real, view=self,
+                                       folder=start if start.is_dir() else self.work.folder)
+        else:
+            terminals.select(self.pane)
+
+    def poll(self):
+        """Wait for the copy; then look now and then what changed in it."""
+        self.job = self.after(100 if self.waiting else LOOK_AGAIN, self.poll)
+        if self.waiting:
+            if not self.work.ready:
+                return
+            self.waiting = False
+            self.terminal_button.set_enabled(True)
+            if self.work.problem:
+                self.tell(self.work.problem)
+                self.work.remove()
+                self.work = None
+                self.after_cancel(self.job)
+                return
+            for side in self.sides:
+                side.pack_forget()
+            self.name.pack(side="left", padx=(0, px(4)))
+            self.save_button.pack(side="left")
+            self.show_terminal()
+            self.look()
+        elif self.winfo_ismapped():
+            self.look()
+
+    def look(self):
+        files = self.work.now()
+        if files != self.files:
+            self.files = files
+            self.leave_removed()
+            self.show()
+
+    def unsaved(self):
+        return self.work is not None and not self.waiting and self.work.is_changed(self.files)
+
+    def save(self):
+        if self.work is None or self.waiting:
+            return
+        name = self.name.get().strip()
+        if not name:
+            self.name.focus_set()
+            self.tell("Type a name for the new snapshot, then press Enter.")
+            return
+        self.files = self.work.now()
+        self.work.save(name)
+        self.name.delete(0, "end")
+        self.show()
+        self.tell(f"Saved as '{name}'. It is in the Snapshots tab.")
+
+    # Closing --------------------------------------------------------------
+
+    def may_close(self):
+        """Asked before the tab closes."""
+        if self.work is not None and not self.waiting:
+            self.files = self.work.now()
+        if self.unsaved() and not messagebox.askyesno(
+                "Not saved", f"The changes in the copy of {self.title()} are not saved as a"
+                " snapshot.\nClose it anyway?", parent=self.app.root):
+            return False
+        self.leave()
+        return True
+
+    def leave(self):
+        """Close its terminal, and take others out of the copy."""
+        if self.work is None:
+            return
+        terminals, work = self.app.terminals, self.work.folder
+        if self.pane in terminals.items:
+            terminals.close(self.pane)
+        for pane in terminals.items:
+            if pane.cwd.is_relative_to(work):
+                home = self.step.folder if self.step.folder.is_dir() else Path.home()
+                if pane.real:
+                    pane.go(home)
+                else:
+                    pane.go_to(home)
+
+    def destroy(self):
+        if self.job is not None:
+            self.after_cancel(self.job)
+        super().destroy()
+        if self.work is not None:
+            work = self.work
+            # After it was saved, and its terminal has let go of the folder
+            self.snapshots.do("", lambda: (time.sleep(0.3), work.remove()))
+`````
+
 ### recycle_bin.py
 
 `````python
@@ -6244,11 +8402,15 @@ def _noted(folder):
 
 
 def _remove_if_empty(folder):
-    """Remove a day's folder once only our list is left in it."""
-    if any(name != LIST for name in os.listdir(folder)):
+    """Remove a day's folder once only our list is left in it. If another program
+    is using it this moment, it stays: the next deletion that day uses it again."""
+    try:
+        if any(name != LIST for name in os.listdir(folder)):
+            return False
+        (folder / LIST).unlink(missing_ok=True)
+        folder.rmdir()
+    except OSError:
         return False
-    (folder / LIST).unlink(missing_ok=True)
-    folder.rmdir()
     return True
 
 
@@ -6830,7 +8992,7 @@ class DropTarget:
 
 `````python
 """Drag a file or folder onto another folder inside project8: it is moved
-there, with mv in the terminal.
+there, with mv in the terminal. Out of a snapshot it is copied, with cp.
 
 A folder can be a row in a file list, a folder in the sidebar, or a part of the
 address bar (that is how something goes up: C: > Users > ...). While the mouse
@@ -6861,12 +9023,15 @@ user32.GetAncestor.restype = wintypes.HWND
 class MoveDrag:
     """One drag, from the first movement until drop() or cancel()."""
 
-    def __init__(self, app, path, on_leave):
-        """on_leave() is called when the mouse reaches another program."""
+    def __init__(self, app, path, on_leave, copy=False):
+        """on_leave() is called when the mouse reaches another program.
+        copy: it comes out of a snapshot, so it is copied, and can also go
+        into the folder of the file list itself."""
         self.app = app
         self.root = app.root
         self.path = path
         self.on_leave = on_leave
+        self.copy = copy
         self.spot = None              # (widget, row) under the mouse
         self.folder = None            # the folder there, if it can go in
         self.unmark = None            # puts the colour of the marked folder back
@@ -6930,6 +9095,8 @@ class MoveDrag:
     def folder_of(self, widget, row):
         if widget is self.app.side:
             return self.app.side_paths.get(row)
+        if self.copy and widget is self.app.tree and not (row and Path(row).is_dir()):
+            return self.app.current_path
         if row:
             return Path(row)
         return getattr(widget, "folder", None)       # a part of the address bar
@@ -6939,6 +9106,8 @@ class MoveDrag:
                 and not folder.is_relative_to(self.path) and folder.is_dir())
 
     def mark(self, widget, row):
+        if widget is self.app.tree and self.folder == self.app.current_path:
+            return                    # the whole list: the text at the mouse says it
         if row:
             tags = widget.item(row, "tags")
             widget.tag_configure("target", background=TARGET, foreground="#FFFFFF")
@@ -6982,7 +9151,7 @@ class MoveDrag:
     def show_tip(self, x, y):
         name = self.path.name
         if self.folder is not None:
-            name = f"Move {name} to {self.folder.name or self.folder}"
+            name = f"{'Copy' if self.copy else 'Move'} {name} to {self.folder.name or self.folder}"
         self.label.configure(text=name)
         # Beside the mouse, never under it
         width, height = self.label.winfo_reqwidth(), self.label.winfo_reqheight()
@@ -7107,7 +9276,6 @@ import theme
 import websites
 from app_windows import START_MENU, AppWindow
 from theme import px
-from websites import SITES
 
 SHORT_NAMES = {"vscode": "visual studio code", "code": "visual studio code",
                "google": "google chrome", "chrome": "google chrome",
@@ -7268,10 +9436,8 @@ class AppTabs:
     """The part of the main window that opens these tabs (for FileExplorerApp)."""
 
     def app_menu(self, menu):
-        """Fill the + menu: a web page, the open windows, and programs to start."""
+        """Right-click on +: the open windows, and programs to start."""
         menu.delete(0, "end")
-        menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
-        menu.add_separator()
         for window in self.free_windows()[:12]:
             name, title = window.program, window.title
             label = title if name.lower() in title.lower() else f"{title}  -  {name}"
@@ -7332,8 +9498,15 @@ class AppTabs:
 
         self.catch_window(path.name, lambda: os.startfile(path), is_it)
 
-    def open_web(self, url):
-        """Open a page in your browser, in a tab here. Raises OSError."""
+    def open_browser(self):
+        """The + button: a new window of your browser, in a tab here."""
+        try:
+            self.open_web()
+        except OSError as err:
+            self.status_var.set(f"Could not open your browser: {err.strerror or err}")
+
+    def open_web(self, url=None):
+        """Open a page (None: the browser's own first page) in a tab. Raises OSError."""
         program = app_windows.description(websites.browser())
         self.catch_window(program, lambda: websites.open_in_browser(url),
                           lambda window, is_new: is_new and window.program == program)
@@ -7789,9 +9962,16 @@ def browser():
     return path.value
 
 
-def open_in_browser(url):
-    """In a window of its own. Chrome, Edge, Firefox and Brave all know this option."""
-    subprocess.Popen([browser(), "--new-window", url])     # pylint: disable=consider-using-with
+def open_in_browser(url=None):
+    """In a window of its own; without an address, the page it always starts with.
+    Chrome, Edge, Firefox and Brave all know --new-window, but Firefox only with
+    an address."""
+    program = browser()
+    if url is None and "firefox" in program.lower():
+        words = ["-browser"]
+    else:
+        words = ["--new-window", *([url] if url else [])]
+    subprocess.Popen([program, *words])     # pylint: disable=consider-using-with
 `````
 
 ## Window and look
@@ -7828,7 +10008,6 @@ self.current_path and the rest of the file list are available here.
 import ctypes
 import json
 import os
-import shutil
 import tkinter as tk
 import uuid
 from pathlib import Path
@@ -7837,9 +10016,9 @@ from tkinter import messagebox, simpledialog, ttk
 import admin
 import shell_icons
 import theme
+import wsl_bridge
 from address_bar import AddressBar, SearchBox
 from theme import px
-from websites import SITES
 
 PINS_FILE = Path(os.environ["LOCALAPPDATA"], "project8", "pins.json")    # folders you pinned
 BAD_NAME_CHARS = set('\\/:*?"<>|')                  # Windows forbids these
@@ -7983,9 +10162,9 @@ class ExplorerChrome:
         new_menu.add_command(label="Folder", accelerator="mkdir", command=self.new_folder)
         new_menu.add_command(label="Text file", accelerator="touch", command=self.new_text_file)
         new_menu.add_separator()
-        new_menu.add_command(label="Terminal", command=lambda: self.terminals.new_menu())
-        new_menu.add_command(label="Web page", command=lambda: self.open_web(SITES["google"]))
-        button(bar, "new", "New folder, file, terminal or web page",
+        new_menu.add_command(label="Terminal", command=lambda: self.terminals.new())
+        new_menu.add_command(label="Browser", command=self.open_browser)
+        button(bar, "new", "New folder, file, terminal or browser window",
                lambda: self.drop_down(new_menu, "new"), "New")
         gap()
         button(bar, "cut", "Cut  (Ctrl+X)", lambda: self.put_on_clipboard("cut"), "Cut")
@@ -8026,6 +10205,8 @@ class ExplorerChrome:
         more_menu.add_separator()
         more_menu.add_command(label="Changes (what each command did)", accelerator="changes",
                               command=lambda: self.run_in_terminal("changes"))
+        more_menu.add_command(label="Snapshots (old versions of files)", accelerator="snapshots",
+                              command=lambda: self.run_in_terminal("snapshots"))
         more_menu.add_command(label="Pin this folder to the sidebar", command=self.pin_current)
         if not admin.is_admin():
             more_menu.add_separator()
@@ -8079,7 +10260,7 @@ class ExplorerChrome:
         keys = [("<Control-Shift-{}>", "c", self.on_copy_key),
                 ("<Control-Shift-{}>", "v", self.on_paste_key)]
         if stop_key:
-            keys.append(("<Control-{}>", "c", lambda e: self.terminal.on_ctrl_c(e)))
+            keys.append(("<Control-{}>", "c", lambda e: self.terminals.active.on_ctrl_c(e)))
         for pattern, key, handler in keys:
             widget.bind(pattern.format(key), handler)
             widget.bind(pattern.format(key.upper()), handler)   # Caps Lock on / off
@@ -8220,6 +10401,7 @@ class ExplorerChrome:
         if paths:
             # -r so folders work too; rm uses the Recycle Bin
             if self.terminal.real and self.terminal.can_use(paths):
+                self.terminals.select(self.terminal)
                 self.terminal.fill_in(f"rm -r {self.terminal.names_for(paths)}")
             else:                            # asks y/N, see finish_command
                 self.run_in_terminal(f"rm -r {self.quoted(paths)}")
@@ -8228,9 +10410,10 @@ class ExplorerChrome:
     def details_selected(self):
         paths = self.selected_paths() or [self.current_path]
         if self.terminal.real and self.terminal.can_use(paths):
+            self.terminals.select(self.terminal)
             self.terminal.run(f"stat {self.terminal.names_for(paths)}")
             return
-        if self.terminal.real:               # its output is under a project8 terminal
+        if self.terminals.active is not self.terminals.for_commands():   # to see its output
             self.terminals.select(self.terminals.for_commands())
         self.run_in_terminal(f"stat {self.quoted(paths)}")
 
@@ -8278,6 +10461,8 @@ class ExplorerChrome:
                 self.status_var.set(f"Can't put '{src.name}' inside itself")
                 continue
             target = self.free_name(folder, src.name)
+            if target.name != src.name:          # an old version says which one it is
+                target = self.free_name(folder, self.changes.snapshots.paste_name(src))
             if target.name == src.name:
                 plain.append(src)
             else:
@@ -8376,8 +10561,11 @@ class ExplorerChrome:
         self.view_var.set(view)
         self.tree["displaycolumns"] = () if view == "list" else "#all"
 
-    def sort_items(self, items):
+    def sort_items(self, items, by=None, reverse=None):
         """Folders first, then files, each in the chosen order."""
+        by = by or self.sort_by
+        reverse = self.sort_reverse if reverse is None else reverse
+
         def stat_of(p):
             try:
                 return p.stat()
@@ -8386,16 +10574,16 @@ class ExplorerChrome:
 
         def key(p):
             st = stat_of(p)
-            if self.sort_by == "time":
+            if by == "time":
                 return -(st.st_mtime if st else 0)          # newest first, like ls -t
-            if self.sort_by == "size":
+            if by == "size":
                 return -(st.st_size if st and not p.is_dir() else 0)   # biggest first
-            if self.sort_by == "extension":
+            if by == "extension":
                 return (p.suffix.lower(), p.name.lower())
             return p.name.lower()
 
-        dirs = sorted((p for p in items if p.is_dir()), key=key, reverse=self.sort_reverse)
-        files = sorted((p for p in items if not p.is_dir()), key=key, reverse=self.sort_reverse)
+        dirs = sorted((p for p in items if p.is_dir()), key=key, reverse=reverse)
+        files = sorted((p for p in items if not p.is_dir()), key=key, reverse=reverse)
         return dirs + files
 
     # ------------------------------------------------------------------
@@ -8437,7 +10625,7 @@ class ExplorerChrome:
         for drive in os.listdrives():
             self.add_side_folder(pc, Path(drive), drive_label(drive))
 
-        if shutil.which("wsl"):       # WSL installed: its files live here
+        if wsl_bridge.wsl_available():       # its files live here
             self.add_side_folder("", Path(r"\\wsl.localhost"), "Linux",
                                  icon=theme.row_icon("linux", theme.ACCENT))
 
@@ -8720,7 +10908,7 @@ GLYPHS = {
     "rename": 0xE8AC, "open": 0xE8A7, "delete": 0xE74D, "sort": 0xE8CB,
     "view": 0xE8FD, "more": 0xE712, "details": 0xE946, "process": 0xE9D9, "reload": 0xE72C,
     "expand": 0xE740, "shrink": 0xE73F, "close": 0xE711,
-    "linux": 0xE756,
+    "linux": 0xE756, "star": 0xE734, "star_full": 0xE735,
 }
 
 LOOKS = {"Bar": BAR, "List": LIST, "Term": TERM}    # what a button or tab is on
@@ -9640,6 +11828,18 @@ def copy_licenses():
         shutil.copy2(path, target / "Tcl-Tk.txt")
 
 
+def make_zip():
+    """Without __pycache__: Python makes it when project8 runs, and it contains
+    the path of this computer, with your user name."""
+    PACK.parent.mkdir(exist_ok=True)
+    target = f"{PACK}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as pack:
+        for path in sorted(OUT.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                pack.write(path, path.relative_to(OUT.parent))
+    return target
+
+
 def main():
     try:
         (OUT / "project8.exe").unlink(missing_ok=True)       # not possible while it runs
@@ -9652,7 +11852,7 @@ def main():
     copy_python()
     copy_app()
     copy_licenses()
-    pack = shutil.make_archive(str(PACK), "zip", OUT.parent, OUT.name)
+    pack = make_zip()
     print(one_file.write())
     size = sum(path.stat().st_size for path in OUT.rglob("*") if path.is_file())
     print(f"{OUT / 'project8.exe'}\n{pack}\n"
@@ -9682,7 +11882,8 @@ GROUPS = [
         "real_terminal.py", "screen.py", "console.py", "terminal_tabs.py", "linux_start.sh",
         "wsl_bridge.py", "running.py", "ports.py", "completion.py"]),
     ("Undo and Recycle Bin", [
-        "changes.py", "revert.py", "recycle_bin.py"]),
+        "changes.py", "revert.py", "snapshots.py", "snapshot_tab.py", "old_folder.py", "snapshot_folder.py",
+        "recycle_bin.py"]),
     ("Clipboard and dragging", [
         "file_clipboard.py", "file_drag.py", "move_drag.py", "com.py"]),
     ("Other programs in tabs", [
@@ -9695,8 +11896,8 @@ GROUPS = [
         "build/launcher.c", "build/build.py", "build/one_file.py", "build/project8.rc",
         "build/project8.manifest", "install.ps1"]),
     ("Tests", [
-        "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
-        "tests/test_linux.py", "tests/test_clipboard.py", "tests/test_drag.py",
+        "tests/run.py", "tests/helper.py", "tests/test_screen.py", "tests/test_terminal.py",
+        "tests/test_linux.py", "tests/test_snapshots.py", "tests/test_clipboard.py", "tests/test_drag.py",
         "tests/test_apps.py", "tests/other_program.ps1"]),
 ]
 LANGUAGES = {".py": "python", ".c": "c", ".rc": "c", ".manifest": "xml", ".ps1": "powershell",
@@ -9882,6 +12083,116 @@ foreach ($place in $places) {
 
 ## Tests
 
+### tests/run.py
+
+`````python
+"""Runs the tests without disturbing you:  python tests/run.py
+
+Their windows open on another desktop of Windows, which is not shown, and all
+parts run at the same time. What needs the real mouse or clipboard is left out;
+python tests/run.py --all  runs that too, one after the other on your screen,
+so don't touch the mouse, the keyboard or the clipboard then."""
+
+import ctypes
+import subprocess
+import sys
+import tempfile
+import time
+from ctypes import wintypes
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parent
+QUIET = [["test_screen", "test_apps.Web", "test_apps.Names", "test_snapshots.Tab", "test_snapshots.OnTheDisk", "test_snapshots.InLinux"],
+         ["test_snapshots.Keeping", "test_snapshots.Now"], ["test_snapshots.Folder"],
+         ["test_snapshots.Copy"],
+         ["test_terminal"], ["test_linux"]]
+ON_SCREEN = ["test_clipboard", "test_drag", "test_apps"]
+# helper comes first: it tells Python where the code of project8 is
+RUN = [sys.executable, "-c", f"import sys; sys.path.insert(0, {str(TESTS)!r});"
+       " import helper, unittest; unittest.main(module=None)"]
+LONGEST = 300                     # seconds
+DESKTOP = f"project8-tests-{time.time_ns()}"
+ALL_RIGHTS, NO_WINDOW, STILL_ACTIVE = 0x10000000, 0x08000000, 259
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+user32.CreateDesktopW.restype = wintypes.HANDLE
+user32.CreateDesktopW.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p, ctypes.c_void_p,
+                                  wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+
+
+class StartupInfo(ctypes.Structure):
+    """Python's own subprocess can't say on which desktop a program starts."""
+    _fields_ = [("size", wintypes.DWORD), ("reserved", wintypes.LPWSTR),
+                ("desktop", wintypes.LPWSTR), ("title", wintypes.LPWSTR),
+                ("numbers", wintypes.DWORD * 8), ("words", wintypes.WORD * 2),
+                ("pointers", ctypes.c_void_p * 4)]
+
+
+class ProcessInfo(ctypes.Structure):
+    _fields_ = [("process", wintypes.HANDLE), ("thread", wintypes.HANDLE),
+                ("pid", wintypes.DWORD), ("tid", wintypes.DWORD)]
+
+
+def start_hidden(command, log):
+    line = ctypes.create_unicode_buffer(
+        f'cmd /d /s /c "{subprocess.list2cmdline(command)} > "{log}" 2>&1"')
+    start, info = StartupInfo(), ProcessInfo()
+    start.size, start.desktop = ctypes.sizeof(start), DESKTOP
+    if not kernel32.CreateProcessW(None, line, None, None, False, NO_WINDOW, None, str(TESTS),
+                                   ctypes.byref(start), ctypes.byref(info)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return info
+
+
+def exit_code(info):
+    code = wintypes.DWORD()
+    kernel32.GetExitCodeProcess(info.process, ctypes.byref(code))
+    return None if code.value == STILL_ACTIVE else code.value
+
+
+def run_hidden():
+    """All quiet parts at once. Returns how many failed."""
+    # Its windows are gone with the last program on it, and so is the desktop
+    if not user32.CreateDesktopW(DESKTOP, None, None, 0, ALL_RIGHTS, None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    failed = 0
+    with tempfile.TemporaryDirectory(prefix="p8log_") as folder:
+        running = []
+        for number, parts in enumerate(QUIET):
+            log = Path(folder, f"{number}.txt")
+            running.append((parts, log, start_hidden([*RUN, *parts], log)))
+        end = time.monotonic() + LONGEST
+        for parts, log, info in running:
+            while exit_code(info) is None and time.monotonic() < end:
+                time.sleep(0.1)
+            code = exit_code(info)
+            if code is None:
+                subprocess.run(["taskkill", "/f", "/t", "/pid", str(info.pid)],
+                               check=False, capture_output=True)
+                time.sleep(1)
+            text = log.read_text(encoding="utf-8", errors="replace")
+            print(f"{'ok    ' if code == 0 else 'FAILED'} {', '.join(parts)}:",
+                  next((line for line in text.splitlines() if line.startswith("Ran ")), "no end"))
+            if code != 0:
+                failed += 1
+                print(text)
+    return failed
+
+
+if __name__ == "__main__":
+    bad = run_hidden()
+    if "--all" in sys.argv:
+        for name in ON_SCREEN:
+            bad += subprocess.run([*RUN, name], cwd=TESTS,
+                                  check=False).returncode != 0
+    else:
+        print("Left out, as they need your mouse or clipboard:", ", ".join(ON_SCREEN))
+    print("FAILED" if bad else "OK")
+    sys.exit(bool(bad))
+`````
+
 ### tests/helper.py
 
 `````python
@@ -9900,6 +12211,7 @@ import tempfile
 import time
 import tkinter as tk
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 PROJECT = Path(os.environ.get("P8_TEST_FOLDER")               # the app folder of a built project8
@@ -9909,6 +12221,7 @@ sys.path.insert(0, str(PROJECT))
 # pylint: disable=wrong-import-position
 import recycle_bin
 import revert
+import snapshots
 import theme
 import wsl_bridge
 from terminal_tabs import TerminalTabs
@@ -9920,6 +12233,19 @@ spec.loader.exec_module(gui)
 
 HAS_LINUX = wsl_bridge.wsl_available()
 HOME = Path(tempfile.mkdtemp(prefix="p8test_")).resolve()      # all test folders are in here
+snapshots.FOLDER = HOME / "snapshots"                          # not among your own
+
+
+class LongAgo(date):
+    """Its own day folder in the Recycle Bin for each test program, so that it
+    stays away from what you deleted today, and from tests running beside it."""
+
+    @classmethod
+    def today(cls):
+        return date(1990, 1, 1) + timedelta(days=os.getpid() % 10_000)
+
+
+recycle_bin.date = LongAgo
 
 
 class Window:
@@ -9968,7 +12294,8 @@ class AppTest(unittest.TestCase):
         self.terminals.select(self.terminal)
         self.run_command(f'cd "{HOME}"')
         for item in recycle_bin.contents():          # only what this test deleted
-            if item.was.is_relative_to(self.folder):
+            if item.was.is_relative_to(HOME):         # a snapshot's copy is there too
+                item.was = self.folder / item.was.name
                 item.restore(self.app.free_name)
         shutil.rmtree(self.folder, ignore_errors=True)
         self.assertEqual(Window.errors, [], "an error happened inside the window")
@@ -10057,7 +12384,7 @@ class LinuxTest(AppTest):
         super().setUp()
         self.root.deiconify()
         if Window.linux is None or Window.linux.closed:
-            Window.linux = self.terminals.open("linux")
+            Window.linux = self.terminals.open(True)
         self.linux = Window.linux
         self.terminals.select(self.linux)
         self.wait_for(lambda: self.linux.at_prompt, "Linux to start", 60)
@@ -10142,8 +12469,13 @@ if __name__ == "__main__":
 `````python
 """The project8 terminal: its commands, the Recycle Bin, changes and revert."""
 
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
+import recycle_bin
+import wsl_bridge
 from completion import PROGRAMS
 from helper import AppTest
 
@@ -10211,6 +12543,19 @@ class Tab(AppTest):
         self.assertEqual(self.tab("cat nothing"), "cat nothing")
 
 
+class NewTerminal(AppTest):
+    def test_plus_opens_linux_if_there_is_one(self):
+        real = wsl_bridge.wsl_available
+        self.addCleanup(setattr, wsl_bridge, "wsl_available", real)
+        self.addCleanup(self.terminals.__dict__.pop, "open", None)
+        opened = []
+        self.terminals.open = opened.append
+        for linux in (True, False):
+            wsl_bridge.wsl_available = lambda linux=linux: linux
+            self.terminals.new()
+        self.assertEqual(opened, [True, False])
+
+
 class RecycleBin(AppTest):
     def test_rm_asks_first(self):
         self.make("a.txt")
@@ -10224,6 +12569,27 @@ class RecycleBin(AppTest):
         self.run_command('rm "only for this test.txt"', "y")
         self.run_command('restore "only for this test.txt"')
         self.assertEqual((self.folder / "only for this test.txt").read_text(), "precious")
+
+    def test_restore_while_the_day_folder_is_in_use(self):
+        """What could not be cleaned up is no reason to say that restore failed."""
+        with tempfile.TemporaryDirectory() as place:
+            day = Path(place, "2026-01-02")
+            day.mkdir()
+            (day / recycle_bin.LIST).touch()
+            (day / "a.txt").write_text("precious")
+            folder = SimpleNamespace(content=day, was=day, record=Path(place, "record"))
+            folder.record.touch()
+            item = recycle_bin.InDay(folder, day / "a.txt", self.folder / "a.txt", None)
+            real = Path.unlink
+            self.addCleanup(setattr, Path, "unlink", real)
+
+            def in_use(path, missing_ok=False):
+                raise PermissionError(32, "in use", str(path))
+            Path.unlink = in_use
+            item.restore(self.app.free_name)
+            Path.unlink = real
+            self.assertEqual((self.folder / "a.txt").read_text(), "precious")
+            self.assertTrue(folder.record.exists())
 
 
 class Revert(AppTest):
@@ -10348,6 +12714,25 @@ class Linux(LinuxTest):
         self.assertIn("cat 'my notes.txt'", self.screen())
         self.assertIn("hello from the file", self.screen())
 
+    def test_windows_shells_work_in_it(self):
+        """What was typed in there is one step."""
+        steps = len(self.app.changes.steps)
+        self.make("old.txt")
+        for shell, lines in (("cmd.exe", ("echo hello > one.txt", "del old.txt")),
+                             ("powershell.exe -NoProfile", ("New-Item two.txt | Out-Null",))):
+            self.type_line(shell)
+            self.wait_for(lambda: self.screen().rstrip().endswith(">"), f"the prompt of {shell}", 30)
+            for line in lines:
+                self.type_line(line)
+                self.wait(0.7)
+            self.bash("exit")
+            self.bash("clear")
+        self.assertEqual(self.names(), ["one.txt", "two.txt"])
+        done = [sorted((change.kind, change.path.name) for change in step.changes)
+                for step in self.app.changes.steps[steps:]]
+        self.assertEqual(done, [[("added", "one.txt"), ("removed", "old.txt")],
+                                [("added", "two.txt")]])
+
     def test_tab_is_quick_and_knows_our_commands(self):
         """bash itself would search all Windows folders, which can take a minute."""
         self.make("my notes.txt", "hello")
@@ -10382,6 +12767,727 @@ class Linux(LinuxTest):
         self.make("evil.txt", "\x1b]777;p8;1-1\x1b\\\x1b]9;9;\\\\other-computer\\share\x1b\\")
         self.bash("cat evil.txt")
         self.assertEqual(self.app.current_path, self.folder)
+
+
+if __name__ == "__main__":
+    unittest.main()
+`````
+
+### tests/test_snapshots.py
+
+`````python
+"""The Snapshots tab: what is kept, what it says about now, and copying old files."""
+
+import json
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from helper import HOME, AppTest, LinuxTest      # first: it finds the other files
+
+# pylint: disable=wrong-import-order
+import snapshot_folder
+import snapshot_tab
+import snapshots
+from changes import Change, Step
+from move_drag import MoveDrag
+
+
+class FakeClipboard:
+    """Instead of the real one, which you may be using."""
+
+    def __init__(self):
+        self.paths, self.is_cut = [], False
+
+    def look(self):
+        pass
+
+    def put(self, paths, cut):
+        self.paths, self.is_cut = list(paths), cut
+        return True
+
+    def clear(self):
+        self.paths = []
+
+
+class SnapshotTest(AppTest):
+    def setUp(self):
+        super().setUp()
+        real, self.app.file_clipboard = self.app.file_clipboard, FakeClipboard()
+        self.addCleanup(setattr, self.app, "file_clipboard", real)
+        self.kept = self.app.changes.snapshots
+
+    def last(self):
+        """The snapshot of the last step, once it is saved."""
+        self.wait_for(lambda: not self.kept.jobs.unfinished_tasks, "the snapshot")
+        self.assertEqual(self.kept.problem, "")
+        self.assertEqual(self.kept.steps[-1].number, self.app.changes.steps[-1].number)
+        return self.kept.steps[-1]
+
+    def old(self, name):
+        """What the last snapshot has for this file: (kind, text)."""
+        step = self.last()
+        entry = next(entry for entry in step.entries if step.shown(entry.path) == name)
+        data = self.kept.read(entry)
+        return entry.kind, None if data is None else data.decode()
+
+    def now(self, step, name):
+        entry = next(entry for entry in step.entries if step.shown(entry.path) == name)
+        return self.kept.now(step, entry)[0]
+
+    def python(self, code):
+        """A program project8 knows nothing about."""
+        (self.folder.parent / "script.py").write_text(code, encoding="utf-8")
+        self.run_command("python ../script.py")
+
+    def view(self):
+        self.last()
+        self.run_command("snapshots")
+        self.wait(0.4)
+        return self.app.tab_of(snapshot_tab.SnapshotView)["frame"]
+
+    def pick(self, view, *rows):
+        view.tree.selection_set(rows)
+        self.wait(0.2)
+
+
+class Keeping(SnapshotTest):
+    def test_edited_in_place(self):
+        self.make("a.txt", "old")
+        self.python("open('a.txt', 'r+').write('NEW and longer')")
+        self.assertEqual(self.old("a.txt"), ("changed", "old"))
+
+    def test_replaced_by_a_new_file(self):
+        self.make("a.txt", "old")
+        self.python("import os; open('b', 'w').write('newer'); os.replace('b', 'a.txt')")
+        self.assertEqual(self.old("a.txt"), ("changed", "old"))
+
+    def test_deleted_folder(self):
+        self.make("data/deep/a.csv", "AAA")
+        self.python("import shutil; shutil.rmtree('data')")
+        self.assertEqual(self.old("data\\deep\\a.csv"), ("removed", "AAA"))
+
+    def test_rm(self):
+        self.make("a.txt", "alone")
+        self.run_command("rm a.txt", "y")
+        self.assertEqual(self.old("a.txt"), ("removed", "alone"))
+        self.make("data/deep/a.csv", "AAA")
+        self.run_command("rm -r data", "y")
+        self.assertEqual(self.old("data\\deep\\a.csv"), ("removed", "AAA"))
+
+    def test_copied_over(self):
+        self.make("a.txt", "old")
+        self.make("b.txt", "new one")
+        self.run_command("cp b.txt a.txt", "y")
+        self.assertEqual(self.old("a.txt"), ("changed", "old"))
+        self.assertEqual(len(self.last().entries), 1)
+
+    def test_folder_copied_into_a_folder(self):
+        self.make("from/x/a.txt", "new one")
+        self.make("to/from/x/a.txt", "old")
+        self.run_command("cp -r from to", "y")
+        self.assertEqual(self.old("to\\from\\x\\a.txt"), ("changed", "old"))
+
+    def test_vi(self):
+        self.make("a.txt", "old\n")
+        steps = len(self.app.changes.steps)
+        self.run_command("vi a.txt")
+        tab = self.terminal.active
+        self.terminal.save_tab(tab)
+        self.assertEqual(len(self.app.changes.steps), steps, "nothing was changed")
+        tab.text.insert("1.0", "very ")
+        self.terminal.save_tab(tab)
+        self.assertEqual(self.old("a.txt"), ("changed", "old\r\n"))
+        self.terminal.close_tab(tab, force=True)
+
+    def test_too_big(self):
+        with open(self.folder / "big.txt", "wb") as file:
+            file.truncate(snapshots.BIGGEST + 1)
+        self.python("open('big.txt', 'r+').write('x' * 9)")
+        self.assertEqual(self.old("big.txt"), ("changed", None))
+
+
+class Now(SnapshotTest):
+    def test_what_it_says(self):
+        for name in ("same.txt", "other.txt", "gone.txt", "name.txt"):
+            self.make(name, "old " + name)
+        self.python("for n in ('same', 'other', 'gone', 'name'): open(n + '.txt', 'a').write('+')")
+        step = self.last()
+        self.make("same.txt", "old same.txt")
+        self.run_command("rm gone.txt", "y")
+        self.run_command("mv name.txt new.txt")
+        self.last()
+        self.assertEqual([self.now(step, name) for name in
+                          ("same.txt", "other.txt", "gone.txt", "name.txt")],
+                         ["Same as now", "Different", "Gone", "Renamed to new.txt, and different"])
+
+    def test_a_new_file_with_the_old_name(self):
+        self.make("a.txt", "one")
+        self.run_command("mv a.txt b.txt")
+        step = self.last()
+        self.make("a.txt", "another")
+        self.assertEqual(self.now(step, "a.txt"), "Renamed to b.txt")
+
+    def test_renamed_by_a_program(self):
+        self.make("data/a.txt", "one")
+        self.python("import os; os.rename('data', 'info')")
+        self.assertEqual(self.now(self.last(), "data\\a.txt"), "Renamed to info\\a.txt")
+
+    def test_folder_renamed_later(self):
+        self.make("data/a.txt", "one")
+        self.python("open('data/a.txt', 'w').write('two!')")
+        step = self.last()
+        self.run_command("mv data info")
+        self.last()
+        self.assertEqual(self.now(step, "data\\a.txt"), "Renamed to info\\a.txt, and different")
+
+
+class Tab(SnapshotTest):
+    def changed(self):
+        """A step that changed a.txt and sub/b.txt."""
+        self.make("a.txt", "port = 80\nuser = admin\nend\n")
+        self.make("sub/b.txt", "bbb")
+        self.python("open('a.txt', 'w').write('port = 80\\nuser = guest\\nend\\n');"
+                    "open('sub/b.txt', 'w').write('other')")
+        return self.last()
+
+    def row(self, step, name):
+        for number, entry in enumerate(step.entries):
+            if step.shown(entry.path) == name:
+                return f"{step.number}/{number}"
+        raise AssertionError(name)
+
+    def test_before_and_now(self):
+        step = self.changed()
+        view = self.view()
+        self.pick(view, self.row(step, "a.txt"))
+        before, now = view.texts
+        self.assertEqual(before.get("1.0", "end-2c"), "port = 80\nuser = admin\nend")
+        self.assertEqual(now.get("1.0", "end-2c"), "port = 80\nuser = guest\nend")
+        self.assertEqual([str(place) for place in before.tag_ranges("old")], ["2.0", "3.0"])
+        self.assertEqual([str(place) for place in now.tag_ranges("new")], ["2.0", "3.0"])
+        self.assertIn("Different", view.titles[1]["text"])
+
+    def test_copy_and_paste_replaces_nothing(self):
+        step = self.changed()
+        view = self.view()
+        self.pick(view, self.row(step, "a.txt"))
+        view.tree.focus_force()
+        view.tree.event_generate("<Control-c>")
+        self.wait_for(lambda: self.app.file_clipboard.paths, "the copy")
+        self.app.paste_via_terminal()
+        self.wait_for(self.terminal.is_free, "the paste")
+        name = f"a (before step {step.number}).txt"
+        self.assertIn("admin", (self.folder / name).read_text())
+        self.assertIn("guest", (self.folder / "a.txt").read_text())
+        (self.folder / "a.txt").unlink()
+        self.app.paste_via_terminal()
+        self.wait_for(self.terminal.is_free, "the paste")
+        self.assertIn("admin", (self.folder / "a.txt").read_text())
+
+    def test_other_files_are_still_called_copy(self):
+        self.app.file_clipboard.put([self.make("a.txt", "one")], False)
+        self.app.paste_via_terminal()
+        self.wait_for(self.terminal.is_free, "the paste")
+        self.assertEqual(self.names(), ["a - Copy.txt", "a.txt"])
+
+    def test_whole_step_is_a_folder(self):
+        step = self.changed()
+        view = self.view()
+        self.pick(view, str(step.number))
+        view.copy()
+        self.app.paste_via_terminal()
+        self.wait_for(self.terminal.is_free, "the paste")
+        folder = self.folder / f"before step {step.number}"
+        self.assertEqual((folder / "sub/b.txt").read_text(), "bbb")
+        self.assertIn("admin", (folder / "a.txt").read_text())
+
+    def test_bookmark(self):
+        step = self.changed()
+        view = self.view()
+        self.pick(view, str(step.number))
+        view.toggle_bookmark()
+        self.wait(0.3)
+        self.assertIs(self.root.focus_get(), view.name)
+        view.name.insert(0, "good one")
+        view.name.event_generate("<Return>")
+        self.wait(0.2)
+        self.assertEqual(step.bookmark, "good one")
+        self.make("c.txt")
+        self.run_command("rm c.txt", "y")
+        self.last()
+        view.toggle_filter()
+        self.assertEqual(view.tree.get_children(), (str(step.number),))
+        self.assertIn("good one", view.tree.item(str(step.number), "text"))
+        self.assertEqual(snapshots.Snapshots(self.kept.folder).steps[-2].bookmark, "good one")
+        self.pick(view, str(step.number))
+        view.toggle_bookmark()
+        self.assertIsNone(step.bookmark)
+
+    def test_not_text(self):
+        (self.folder / "a.bin").write_bytes(b"\0\1\2")
+        self.run_command("rm a.bin", "y")
+        step = self.last()
+        view = self.view()
+        self.pick(view, self.row(step, "a.bin"))
+        self.assertIn("Not text", view.texts[0].get("1.0", "end"))
+        self.assertIn("not there any more", view.texts[1].get("1.0", "end"))
+
+
+class FolderTest(SnapshotTest):
+
+    def open(self, step):
+        self.app.open_snapshot(step)
+        self.wait(0.2)
+        view = next(tab["frame"] for tab in self.app.result_tabs
+                    if getattr(tab["frame"], "step", None) is step)
+        return view
+
+    def tearDown(self):
+        """Close the snapshots with their terminals first, as a click on x does."""
+        for tab in self.app.result_tabs:
+            if isinstance(tab["frame"], snapshot_folder.FolderView):
+                tab["frame"].leave()
+        self.terminal = self.terminals.with_list()[0]
+        super().tearDown()
+
+    def states(self, view):
+        return {view.tree.item(row, "text"): view.tree.set(row, "state")
+                for row in view.tree.get_children()}
+
+    def changed(self):
+        """a.txt and sub/b.txt changed, gone.txt removed, new.txt made."""
+        for name in ("a.txt", "sub/b.txt", "gone.txt", "same.txt"):
+            self.make(name, "old " + name)
+        self.python("import os; open('a.txt', 'w').write('now'); os.remove('gone.txt');"
+                    "open('sub/b.txt', 'w').write('now'); open('new.txt', 'w').write('new')")
+        return self.last()
+
+
+class Folder(FolderTest):
+    """The folder of a snapshot, in a tab of its own."""
+
+    def test_before_and_after(self):
+        view = self.open(self.changed())
+        self.assertEqual(self.states(view), {"sub": "Changes inside", "a.txt": "Changed",
+                                             "gone.txt": "Removed", "same.txt": ""})
+        view.set_side(True)
+        self.assertEqual(self.states(view), {"sub": "Changes inside", "a.txt": "Changed",
+                                             "new.txt": "New", "same.txt": ""})
+        self.assertIn("added", view.tree.item("new.txt", "tags"))
+        view.go_to("sub")
+        self.assertEqual(self.states(view), {"b.txt": "Changed"})
+        view.go_up()
+        self.assertEqual(view.tree.selection(), ("sub",))
+
+    def test_opens_on_after_when_there_is_nothing_before(self):
+        self.run_command("touch file1.txt")
+        self.assertEqual(self.states(self.open(self.last())), {"file1.txt": "New"})
+
+    def test_it_stays_as_it_was(self):
+        """Also what later commands did to files this step did not touch."""
+        step = self.changed()
+        self.run_command("mv same.txt other.txt")
+        self.python("open('other.txt', 'w').write('later')")
+        self.run_command("rm other.txt", "y")
+        self.run_command("rm -r sub", "y")
+        self.last()
+        view = self.open(step)
+        self.assertEqual(self.states(view), {"sub": "Changes inside", "a.txt": "Changed",
+                                             "gone.txt": "Removed", "same.txt": ""})
+        self.assertEqual({name: view.old.read(name) for name in
+                          ("a.txt", "same.txt", "gone.txt", "sub\\b.txt")},
+                         {"a.txt": b"old a.txt", "same.txt": b"old same.txt",
+                          "gone.txt": b"old gone.txt", "sub\\b.txt": b"old sub/b.txt"})
+        view.set_side(True)
+        self.assertEqual(view.old.read("sub\\b.txt"), b"now")
+
+    def test_own_commands_know_what_was_there(self):
+        self.make("a.txt", "one")
+        self.make("b.txt", "two")
+        self.make("data/deep/c.txt", "three")
+        self.run_command("mv a.txt b.txt", "y")
+        moved = self.last()
+        self.run_command("rm -r data", "y")
+        removed = self.last()
+        before, after = (self.kept.read_tree(name) for name in (moved.before, moved.after))
+        self.assertEqual(sorted(before), ["a.txt", "b.txt", "data", "data\\deep",
+                                          "data\\deep\\c.txt"])
+        self.assertEqual(sorted(after), ["b.txt", "data", "data\\deep", "data\\deep\\c.txt"])
+        view = self.open(moved)
+        self.assertEqual((view.old.read("a.txt"), view.old.read("b.txt")), (b"one", b"two"))
+        view = self.open(removed)
+        view.go_to("data\\deep")
+        self.assertEqual(self.states(view), {"c.txt": "Removed"})
+        self.assertEqual(view.old.read("data\\deep\\c.txt"), b"three")
+
+    def test_changed_outside_is_not_shown_as_old(self):
+        step = self.changed()
+        time.sleep(0.02)
+        self.make("same.txt", "edited in another program")
+        view = self.open(step)
+        self.assertEqual(self.states(view)["same.txt"], "Not kept")
+        self.assertIsNone(view.old.read("same.txt"))
+
+    def test_compare(self):
+        view = self.open(self.changed())
+        self.pick(view, "a.txt")
+        before, now = view.compare.texts
+        self.assertEqual((before.get("1.0", "end-2c"), now.get("1.0", "end-2c")),
+                         ("old a.txt", "now"))
+
+    def test_out_of_it(self):
+        step = self.changed()
+        view = self.open(step)
+        out = view.dragged("a.txt")
+        self.app.bring_here([out], cut=False, folder=self.folder)
+        self.wait_for(self.terminal.is_free, "cp")
+        name = f"a (before step {step.number}).txt"
+        self.assertEqual((self.folder / name).read_text(), "old a.txt")
+        self.assertEqual((self.folder / "a.txt").read_text(), "now")
+        self.pick(view, "gone.txt", "sub")
+        view.copy()
+        self.app.paste_via_terminal()
+        self.wait_for(self.terminal.is_free, "the paste")
+        self.assertEqual((self.folder / "gone.txt").read_text(), "old gone.txt")
+        name = f"sub (before step {step.number})"
+        self.assertEqual((self.folder / name / "b.txt").read_text(), "old sub/b.txt")
+
+    def test_where_it_can_be_dropped(self):
+        """Anywhere in the file list; a file of the present needs a folder."""
+        (self.folder / "sub").mkdir()
+        path = self.make("a.txt")
+        self.app.load_directory(self.folder)
+        drag = MoveDrag.__new__(MoveDrag)
+        drag.app, drag.copy = self.app, True
+        for row, folder in (("", self.folder), (str(path), self.folder),
+                            (str(self.folder / "sub"), self.folder / "sub")):
+            self.assertEqual(drag.folder_of(self.app.tree, row), folder)
+        drag.copy = False
+        self.assertEqual(drag.folder_of(self.app.tree, str(path)), path)
+
+
+class Copy(FolderTest):
+    """A terminal in a copy of a snapshot."""
+
+    def work_in(self, view):
+        view.open_terminal()
+        self.wait_for(lambda: view.pane is not None, "the terminal in the copy")
+        self.assertEqual(view.pane.cwd, view.work.folder)
+        self.assertEqual(self.app.current_path, self.folder, "the file list stays")
+        self.terminal = view.pane
+        return view.work.folder
+
+    def test_work_in_it_and_save(self):
+        step = self.changed()
+        steps = len(self.kept.steps)
+        view = self.open(step)
+        folder = self.work_in(view)
+        self.assertEqual((folder / "gone.txt").read_text(), "old gone.txt")
+        self.assertFalse(view.unsaved())
+        self.run_command("mv gone.txt found.txt")
+        self.run_command("rm sub/b.txt", "y")
+        (folder / "a.txt").write_text("my own", encoding="utf-8")
+        view.look()
+        self.assertTrue(view.unsaved())
+        self.assertEqual(self.states(view)["a.txt"], "Changed")
+        self.assertEqual((self.folder / "a.txt").read_text(), "now", "the real one")
+
+        view.name.insert(0, "my: version")
+        view.save()
+        self.assertTrue(self.kept.wait())
+        self.assertEqual(self.kept.problem, "")
+        self.assertFalse(view.unsaved())
+        self.assertEqual(len(self.kept.steps), steps + 1, "only the saved one is new")
+        saved = self.kept.steps[-1]
+        self.assertEqual((saved.bookmark, saved.line, saved.number < 0),
+                         ("my: version", f"from step {step.number}", True))
+        self.assertEqual({(saved.shown(entry.path), entry.kind) for entry in saved.entries},
+                         {("a.txt", "changed"), ("gone.txt", "moved"), ("sub\\b.txt", "removed")})
+        # Everything it needs is in it, also after project8 was closed
+        again = snapshots.Snapshots(self.kept.folder)
+        mine = next(one for one in again.steps if one.number == saved.number)
+        for name in ("a.txt", "same.txt"):
+            (self.folder / name).unlink()
+        after = snapshot_folder.OldFolder(again, mine, True)
+        self.assertEqual({name: after.read(name) for name in after.files if name != "sub"},
+                         {"a.txt": b"my own", "found.txt": b"old gone.txt",
+                          "same.txt": b"old same.txt"})
+        before = snapshot_folder.OldFolder(again, mine, False)
+        self.assertEqual(before.read("sub\\b.txt"), b"old sub/b.txt")
+        self.assertEqual(self.app.changes.snapshots.last_number(), step.number)
+
+    def test_its_terminal_goes_with_its_tab(self):
+        view = self.open(self.changed())
+        folder = self.work_in(view)
+        self.run_command("cd sub")
+        self.assertEqual((view.at, self.app.current_path), ("sub", self.folder))
+        self.run_command("touch here.txt")
+        self.assertIn("here.txt", self.states(view))
+        self.assertFalse((self.folder / "sub" / "here.txt").exists())
+        view.go_up()                                  # and the other way round
+        self.wait_for(self.terminal.is_free, "cd ..")
+        self.assertEqual((view.at, self.terminal.cwd), ("", folder))
+        self.run_command(f'cd "{self.folder}"')
+        self.assertEqual((self.terminal.cwd, view.at), (self.folder, ""))
+        self.assertIn("You left the snapshot", self.output())
+        self.run_command("cd")
+        self.assertEqual(self.terminal.cwd, folder)
+        self.run_command("ls *.txt")
+        self.assertIn("match", view.tree.item("a.txt", "tags"))
+
+        # What the window does is still for the real folder
+        self.app.visit(self.folder / "sub")
+        self.wait_for(lambda: self.app.current_path == self.folder / "sub", "the file list")
+        self.assertEqual(self.terminal.cwd, folder)
+        self.assertIs(self.terminals.active, self.terminal)
+
+    def test_rm_alone_takes_what_is_selected_in_the_snapshot(self):
+        """Never what is selected in the file list."""
+        view = self.open(self.changed())
+        folder = self.work_in(view)
+        self.app.tree.selection_set(str(self.folder / "same.txt"))
+        self.app.set_sel_source(self.app.tree)
+        self.run_command("rm")
+        self.assertIsNone(self.terminal.pending_answer)
+        self.assertTrue((self.folder / "same.txt").exists())
+        view.tree.selection_set("a.txt")
+        self.run_command("rm", "y")
+        self.assertFalse((folder / "a.txt").exists())
+        self.assertTrue((self.folder / "a.txt").exists())
+        self.assertTrue((self.folder / "same.txt").exists())
+
+    def test_moving_out_of_it(self):
+        """It is a new file for your real folder, and revert knows that."""
+        view = self.open(self.changed())
+        folder = self.work_in(view)
+        self.run_command(f'mv gone.txt "{self.folder}"')
+        step = self.last()
+        self.assertEqual((self.folder / "gone.txt").read_text(), "old gone.txt")
+        self.assertEqual(step.folder, self.folder)
+        self.assertEqual([(entry.kind, entry.path) for entry in step.entries],
+                         [("added", self.folder / "gone.txt")])
+        self.assertTrue(view.unsaved())
+        self.assertFalse((folder / "gone.txt").exists())
+        self.run_command(f'cd "{self.folder}"')
+        self.run_command("rm same.txt", "y")
+        self.assertEqual(self.last().folder, self.folder)
+
+    def test_moving_a_real_file_into_it(self):
+        """Closing the snapshot must not delete it for good."""
+        self.make("mine/deep.txt", "mine too")
+        view = self.open(self.changed())
+        folder = self.work_in(view)
+        self.run_command(f'mv "{self.folder / "same.txt"}" mine.txt')
+        self.run_command(f'mv "{self.folder / "mine"}" sub')
+        self.run_command("touch made.txt")
+        view.leave()
+        self.terminal = self.terminals.with_list()[0]
+        self.app.close_result_tab(self.app.active_result)
+        self.wait_for(lambda: not folder.exists(), "the copy to go away")
+        self.assertEqual((self.folder / "mine.txt").read_text(), "old same.txt")
+        self.assertEqual((self.folder / "mine" / "deep.txt").read_text(), "mine too")
+        self.assertFalse((self.folder / "made.txt").exists())
+
+    def test_a_second_window_leaves_it_alone(self):
+        view = self.open(self.changed())
+        folder = self.work_in(view)
+        snapshots.Snapshots(self.kept.folder)
+        self.assertEqual((folder / "gone.txt").read_text(), "old gone.txt")
+
+    def test_compare_command(self):
+        view = self.open(self.changed())
+        folder = self.work_in(view)
+        steps = len(self.app.changes.steps)
+        self.run_command("compare")
+        self.assertIn("Nothing changed", self.output())
+        self.run_command("mv gone.txt found.txt")
+        self.run_command("rm same.txt", "y")
+        self.run_command("mkdir made")
+        self.run_command("touch made/x.txt")
+        (folder / "a.txt").write_text("my own", encoding="utf-8")
+        self.app.open_changes()                       # another tab in front
+        self.run_command("compare")
+        self.assertIs(self.app.active_result["frame"], view)
+        printed = [line.split(maxsplit=1) for line in self.output().splitlines()
+                   if line.startswith("  ")]
+        for line in (["Changed", "a.txt"], ["Removed", "same.txt"], ["New", "made"],
+                     ["Renamed", "gone.txt -> found.txt"]):
+            self.assertIn(line, printed)
+        self.assertNotIn(["New", "made\\x.txt"], printed)
+        self.assertEqual({name: view.tree.item(name, "tags")[0] for name in
+                          ("a.txt", "same.txt", "found.txt", "made")},
+                         {"a.txt": "changed", "same.txt": "removed", "found.txt": "moved",
+                          "made": "added"})
+        self.run_command("compare a.txt")
+        self.wait(0.1)
+        before, now = view.compare.texts
+        self.assertEqual((before.get("1.0", "end-2c"), now.get("1.0", "end-2c")),
+                         ("old a.txt", "my own"))
+        self.assertEqual(len(self.app.changes.steps), steps, "none of it is a real step")
+
+    def test_not_in_its_terminal(self):
+        view = self.open(self.changed())
+        self.work_in(view)
+        tabs = len(self.app.result_tabs)
+        for line in ("changes", "snapshots", "revert", "revert 1"):
+            self.run_command(line)
+            self.assertIn("not in a snapshot", self.output(), line)
+        self.assertEqual(len(self.app.result_tabs), tabs)
+        self.assertIsNone(self.app.reverting)
+
+    def test_compare_elsewhere(self):
+        self.run_command("compare")
+        self.assertIn("works in the terminal of a snapshot", self.output())
+
+    def test_closing(self):
+        view = self.open(self.changed())
+        real = self.terminal
+        folder = self.work_in(view)
+        self.terminal = real
+        (folder / "a.txt").write_text("my own", encoding="utf-8")
+        asked, answers = [], [False, True]
+        box = snapshot_folder.messagebox
+        self.addCleanup(setattr, snapshot_folder, "messagebox", box)
+        snapshot_folder.messagebox = type("Box", (), {
+            "askyesno": staticmethod(lambda *a, **k: asked.append(a) or answers.pop(0))})
+        tab = next(tab for tab in self.app.result_tabs if tab["frame"] is view)
+        self.app.ask_to_close(tab)
+        self.assertIn(tab, self.app.result_tabs)
+        self.app.ask_to_close(tab)
+        self.assertNotIn(tab, self.app.result_tabs)
+        self.assertEqual(len(asked), 2)
+        self.assertNotIn(view.pane, self.terminals.items)
+        self.assertFalse(self.app.current_path.is_relative_to(folder))
+        self.wait_for(lambda: not folder.exists(), "the copy to go away")
+
+    def test_from_the_list(self):
+        step = self.changed()
+        view = self.view()
+        self.pick(view, str(step.number))
+        view.open_folder()
+        self.assertIsInstance(self.app.active_result["frame"], snapshot_folder.FolderView)
+
+
+class OnTheDisk(unittest.TestCase):
+    """Without the window: what stays, and for how long."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(dir=HOME))
+        self.kept = snapshots.Snapshots(self.folder)
+        self.addCleanup(self.kept.close)
+
+    def save(self, number, data):
+        old = snapshots.Content(data)
+        self.kept.save(Step(number, f"command {number}", self.folder,
+                            [Change("changed", self.folder / "a", old=old)]), None, None)
+        self.assertTrue(self.kept.wait())
+        self.assertEqual(self.kept.problem, "")
+
+    def limit(self, name, value):
+        self.addCleanup(setattr, snapshots, name, getattr(snapshots, name))
+        setattr(snapshots, name, value)
+
+    def stored(self):
+        return len(list((self.folder / "content").iterdir()))
+
+    def test_only_the_last_ones_and_bookmarks(self):
+        self.limit("STEPS", 3)
+        self.save(1, b"one")
+        self.kept.set_bookmark(self.kept.steps[0], "")
+        for number in range(2, 8):
+            self.save(number, b"content %d" % number)
+        again = snapshots.Snapshots(self.folder)
+        self.assertEqual([step.number for step in again.steps], [1, 5, 6, 7])
+        self.assertEqual(again.read(again.steps[0].entries[0]), b"one")
+        self.assertEqual(self.stored(), 4)
+
+    def test_same_content_is_kept_once(self):
+        for number in range(1, 4):
+            self.save(number, b"the same")
+        self.assertEqual(self.stored(), 1)
+
+    def test_text_takes_less_space(self):
+        self.save(1, b"print('hello')\n" * 1000)
+        self.assertLess(self.kept.space(), 1000)
+        self.assertEqual(self.kept.read(self.kept.steps[0].entries[0]), b"print('hello')\n" * 1000)
+
+    def test_full(self):
+        self.limit("ALL", 100)
+        for number in range(1, 5):
+            self.save(number, bytes(range(number, number + 45)))
+        self.assertEqual([step.number for step in self.kept.steps], [3, 4])
+
+    def test_damaged_files_do_not_stop_it(self):
+        self.save(1, b"one")
+        self.save(2, b"two")
+        (self.folder / "steps" / "1.json").write_text("{", encoding="utf-8")
+        for file in (self.folder / "content").iterdir():
+            file.write_bytes(b"something else")
+        again = snapshots.Snapshots(self.folder)
+        self.assertEqual([step.number for step in again.steps], [2])
+        self.assertIsNone(again.read(again.steps[0].entries[0]))
+
+    def test_steps_of_the_first_version(self):
+        """They have no list of the folder, and must still load."""
+        self.save(1, b"one")
+        file = self.folder / "steps" / "1.json"
+        data = json.loads(file.read_text(encoding="utf-8"))
+        for name in ("before", "after", "holds"):
+            del data[name]
+        for entry in data["entries"]:
+            del entry["time"]
+        file.write_text(json.dumps(data), encoding="utf-8")
+        again = snapshots.Snapshots(self.folder)
+        self.assertEqual(again.read(again.steps[0].entries[0]), b"one")
+        self.assertIsNone(again.steps[0].after)
+
+    def test_reading_stops_in_time(self):
+        self.limit("READ_SECONDS", 0)
+        seen = type("Seen", (), {"readable": True, "look": (3, 0)})()
+        started = time.monotonic()
+        self.assertEqual(snapshots.Memory().read({str(self.folder / str(i)): seen
+                                                  for i in range(2000)}), {})
+        self.assertLess(time.monotonic() - started, 1)
+
+
+class InLinux(LinuxTest):
+    def test_linux_commands(self):
+        path = self.make("a.txt", "old")
+        steps = len(self.app.changes.steps)
+        self.type_line("sed -i s/old/new/ a.txt")
+        self.wait_for(lambda: len(self.app.changes.steps) > steps, "the end of sed")
+        self.assertEqual(path.read_text(), "new")
+        kept = self.app.changes.snapshots
+        self.assertTrue(kept.wait())
+        entry = kept.steps[-1].entries[0]
+        self.assertEqual((entry.kind, kept.read(entry)), ("changed", b"old"))
+        self.type_line("snapshots")
+        self.wait_for(lambda: self.app.tab_of(snapshot_tab.SnapshotView), "the Snapshots tab")
+
+    def test_a_linux_terminal_in_a_snapshot(self):
+        self.make("a.txt", "old")
+        self.type_line("rm a.txt")
+        self.wait_for(lambda: self.app.changes.steps and not self.app.changes.open
+                      and not (self.folder / "a.txt").exists(), "rm")
+        kept = self.app.changes.snapshots
+        self.assertTrue(kept.wait())
+        self.app.open_snapshot(kept.steps[-1])
+        view = self.app.active_result["frame"]
+        self.addCleanup(view.leave)
+        view.open_terminal()
+        self.wait_for(lambda: view.pane is not None and view.pane.at_prompt, "Linux there", 60)
+        view.pane.type("cat a.txt > b.txt\r")
+        self.wait_for(lambda: (view.work.folder / "b.txt").exists(), "b.txt")
+        self.wait_for(lambda: view.pane.at_prompt, "the prompt")
+        self.wait_for(lambda: "b.txt" in view.rows, "b.txt in the tab")
+        self.assertEqual(self.app.current_path, self.folder)
+        for line, said in (("compare", "New"), ("changes", "not in a snapshot"),
+                           ("snapshots", "not in a snapshot"), ("revert", "not in a snapshot")):
+            view.pane.type(f"clear; {line}\r")
+            self.wait_for(lambda: said in view.pane.text.get("1.0", "end")
+                          and view.pane.at_prompt, line)
 
 
 if __name__ == "__main__":
@@ -10819,6 +13925,7 @@ from types import SimpleNamespace
 import app_tab
 import app_windows
 import websites
+import wsl_bridge
 from app_tab import AppTab
 from helper import AppTest
 
@@ -11054,6 +14161,14 @@ class Apps(AppTest):
         self.wait_for(self.tabs, "the tab")
         self.assertEqual(self.tabs()[0]["frame"].window.title, "hello file - Some Program")
 
+
+class Web(AppTest):
+    """The browser itself is not started."""
+
+    def replace(self, place, name, value):
+        self.addCleanup(setattr, place, name, getattr(place, name))
+        setattr(place, name, value)
+
     def test_web_uses_the_browser(self):
         started = []
         self.replace(websites, "subprocess", SimpleNamespace(Popen=started.append))
@@ -11061,6 +14176,21 @@ class Apps(AppTest):
         (program, option, url), = started
         self.assertTrue(Path(program).is_file())
         self.assertEqual((option, url), ("--new-window", websites.SITES["cyberchef"]))
+
+    def test_plus_opens_the_browser(self):
+        started = []
+        self.replace(websites, "subprocess", SimpleNamespace(Popen=started.append))
+        self.replace(websites, "browser", lambda: r"C:\chrome.exe")
+        self.app.open_browser()
+        self.replace(websites, "browser", lambda: r"C:\Mozilla Firefox\firefox.exe")
+        self.run_command("web")
+        self.assertEqual([words[1:] for words in started], [["--new-window"], ["-browser"]])
+
+        def none():
+            raise OSError(0, "no default browser found")
+        self.replace(websites, "browser", none)
+        self.app.open_browser()
+        self.assertIn("no default browser", self.app.status_var.get())
 
 
 class Names(unittest.TestCase):
@@ -11071,6 +14201,25 @@ class Names(unittest.TestCase):
                 "localhost:8000": "http://localhost:8000",
                 "what is rot13": "https://www.google.com/search?q=what+is+rot13"}.items():
             self.assertEqual(websites.to_url(typed), opens)
+
+    def test_which_linux(self):
+        """Docker's own Linux has no bash; Windows has a wsl.exe even without Linux."""
+        real = wsl_bridge.subprocess, wsl_bridge.shutil
+        self.addCleanup(lambda: (setattr(wsl_bridge, "subprocess", real[0]),
+                                 setattr(wsl_bridge, "shutil", real[1]),
+                                 wsl_bridge.wsl.cache_clear()))
+        wsl_bridge.shutil = SimpleNamespace(which=lambda name: name)
+        for names, code, start in (("kali-linux\r\n", 0, ["wsl"]),
+                                   ("Ubuntu\r\ndocker-desktop\r\n", 0, ["wsl"]),
+                                   ("docker-desktop\r\nUbuntu\r\n", 0, ["wsl", "-d", "Ubuntu"]),
+                                   ("docker-desktop\r\n", 0, []), ("", 0, []),
+                                   ("Windows Subsystem for Linux is not installed", 1, [])):
+            answer = SimpleNamespace(returncode=code, stdout=names.encode("utf-16-le"))
+            wsl_bridge.subprocess = SimpleNamespace(
+                run=lambda *a, answer=answer, **k: answer, DEVNULL=0, CREATE_NO_WINDOW=0,
+                TimeoutExpired=real[0].TimeoutExpired)
+            wsl_bridge.wsl.cache_clear()
+            self.assertEqual(wsl_bridge.wsl(), start, names)
 
     def test_start_menu(self):
         menu = app_windows.StartMenu()

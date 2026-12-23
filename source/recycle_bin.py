@@ -124,11 +124,15 @@ def _noted(folder):
 
 
 def _remove_if_empty(folder):
-    """Remove a day's folder once only our list is left in it."""
-    if any(name != LIST for name in os.listdir(folder)):
+    """Remove a day's folder once only our list is left in it. If another program
+    is using it this moment, it stays: the next deletion that day uses it again."""
+    try:
+        if any(name != LIST for name in os.listdir(folder)):
+            return False
+        (folder / LIST).unlink(missing_ok=True)
+        folder.rmdir()
+    except OSError:
         return False
-    (folder / LIST).unlink(missing_ok=True)
-    folder.rmdir()
     return True
 
 

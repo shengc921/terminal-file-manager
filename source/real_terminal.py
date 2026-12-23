@@ -1,8 +1,8 @@
-"""A real terminal in a tab: Linux, PowerShell or Command Prompt. Everything
-works in it that works in Windows Terminal: vim, nano, gdb, nc, ssh, sudo,
-interactive Python.
+"""A real terminal in a tab, with the bash of your Linux (WSL). Everything works
+in it that works in Windows Terminal: vim, nano, gdb, nc, ssh, sudo, interactive
+Python.
 
-    console.py   runs the shell
+    console.py   runs bash
     screen.py    works out what its screen looks like
     this file    shows that screen, and sends it what you type
 
@@ -13,6 +13,7 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
 import tempfile
 import time
 import tkinter as tk
@@ -31,15 +32,11 @@ from theme import px
 HISTORY_LINES = 10_000            # kept above the screen
 FRAME = 15                        # milliseconds between looking for new output
 WORK = 0.03                       # seconds of output handled at a time
-FOR_US = {"app", "changes", "trash", "restore", "web"}     # linux_start.sh sends these on
+FOR_US = {"app", "changes", "compare", "snapshots", "trash", "restore", "web"}   # linux_start.sh sends these on
 # An @ on its own, not in quotes: the selected files. me@host is left alone.
 AT = re.compile(r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|(?P<at>(?<!\S)@(?![^\s;|&)]))""", re.DOTALL)
 OWN_FOLDERS = re.compile(r"[A-Za-z]:\\|\\\\wsl(\.localhost|\$)\\", re.IGNORECASE)
 
-POWERSHELL_PROMPT = (
-    "$p8 = $function:prompt; function global:prompt { [char]27 + ']9;9;' + $PWD.ProviderPath"
-    " + [char]27 + '\\' + (& $p8) }")
-SHELLS = {"linux": "Linux", "powershell": "PowerShell", "cmd": "Command Prompt"}
 
 # The Escape key, sent so that the next letter isn't taken for Alt+letter
 ESCAPE = "\x1b[27;1;27;1;0;1_\x1b[27;1;27;0;0;1_"
@@ -78,11 +75,11 @@ def key_codes(key, letter, state, app_arrows):
 
 class RealTerminal:
     real = True                       # not a TerminalPane
+    view = None                       # the tab of a snapshot, if this terminal works in its copy
 
-    def __init__(self, root, app, top, shell):
+    def __init__(self, root, app, top):
         self.root = root
         self.app = app
-        self.shell = shell
         self.folder = app.current_path    # where it is while not shown
         self.visited = []                 # for the Back and Forward buttons
         self.undone = []
@@ -128,17 +125,14 @@ class RealTerminal:
 
     def command(self):
         """(command line, folder to start in, extra environment)"""
-        folder = str(self.folder)
-        if self.shell == "linux":
-            script = wsl_bridge.linux_path(str(Path(__file__).with_name("linux_start.sh")))
-            place = wsl_bridge.linux_path(folder)
-            self.talk = Path(tempfile.mkdtemp(prefix="project8-"))
-            # WSLENV: which variables Linux gets (/p: as a Linux path)
-            return (f'wsl.exe --cd "{place}" -e bash --rcfile "{script}"', Path.home(),
-                    {"P8_DIR": str(self.talk), "WSLENV": "P8_DIR/p"})
-        if self.shell == "powershell":
-            return f'powershell.exe -NoLogo -NoExit -Command "{POWERSHELL_PROMPT}"', folder, {}
-        return "cmd.exe", folder, {"PROMPT": "$e]9;9;$P$e\\$P$G"}
+        script = wsl_bridge.linux_path(str(Path(__file__).with_name("linux_start.sh")))
+        place = wsl_bridge.linux_path(str(self.folder))
+        self.talk = Path(tempfile.mkdtemp(prefix="project8-"))
+        # WSLENV: which variables Linux gets (/p: as a Linux path)
+        linux = subprocess.list2cmdline(wsl_bridge.wsl())
+        return (f'{linux} --cd "{place}" -e bash --rcfile "{script}"', Path.home(),
+                {"P8_DIR": str(self.talk), "WSLENV": "P8_DIR/p:P8_SNAPSHOT",
+                 "P8_SNAPSHOT": "" if self.view is None else "1"})
 
     def start(self, cols, rows):
         self.screen = screen.Screen(cols, rows, self.send, self.on_code)
@@ -148,7 +142,7 @@ class RealTerminal:
         try:
             self.console_link = Console(command, folder, cols, rows, environment(**extra))
         except OSError as err:
-            self.screen.feed(f"Could not start {SHELLS[self.shell]}: {err}")
+            self.screen.feed(f"Could not start Linux: {err}")
             self.draw()
             return
         self.poll()
@@ -172,7 +166,7 @@ class RealTerminal:
     def ended(self, code):
         """After exit: close the tab. If it never really started, show why."""
         if code != 0 and time.monotonic() - self.started < 5:
-            self.screen.feed(f"\r\n{SHELLS[self.shell]} ended with code {code}.\r\n")
+            self.screen.feed(f"\r\nLinux ended with code {code}.\r\n")
             self.at_prompt = False
             self.draw()
         else:
@@ -329,7 +323,7 @@ class RealTerminal:
             codes = key_codes(event.keysym, event.char, event.state, self.screen.mode(1))
             if codes:
                 self.text.tag_remove("sel", "1.0", "end")
-                if codes == "\r" and self.at_prompt and self.shell == "linux" and self.has_at():
+                if codes == "\r" and self.at_prompt and self.has_at():
                     codes = "\x18@\r"         # linux_start.sh fills in the names first
                 self.type(codes)
         return "break"
@@ -419,10 +413,23 @@ class RealTerminal:
             return
         elif what == "answer" and self.reverting is not None:
             reply = self.reverting.answer(words[0].strip().lower() in ("y", "yes"))
+        elif what == "run" and self.view is not None and words[0] in ("changes", "snapshots"):
+            reply = f"{words[0]}: {revert.NOT_HERE}"
+        elif what == "run" and self.view is not None and words[0] == "compare":
+            reply = self.compare(words[1:])
         elif what == "run" and words[0] in FOR_US:
             line = " ".join(f'"{word}"' if " " in word else word for word in words)
             self.root.after_idle(lambda: self.app.terminals.for_commands().run_command(line))
         self.reply(name, reply)
+
+    def compare(self, words):
+        """compare [file], typed in bash. Returns what to print."""
+        try:
+            place = (Path(wsl_bridge.windows_path(words[0]) or self.cwd / words[0]).resolve()
+                     if words else None)
+            return "\n".join(self.view.show_changes(place))
+        except ValueError as err:
+            return f"compare: {err}"
 
     def reply(self, name, reply):
         try:
@@ -454,7 +461,7 @@ class RealTerminal:
             if self.reverting is not None:
                 self.root.after(50, self.ask_revert, text)
             return
-        if self.app.terminal is not self:
+        if self.app.terminals.active is not self:
             self.app.terminals.select(self)
         self.text.focus_force()
         self.reply(self.waiting, text)
@@ -468,7 +475,7 @@ class RealTerminal:
         no @ or nothing is selected."""
         if not any(found["at"] for found in AT.finditer(line)):
             return ""
-        paths = self.app.selected_paths()
+        paths = (self.view or self.app).selected_paths()
         if not paths:
             self.app.status_var.set("@: select files in the file list first")
             return ""
@@ -505,6 +512,8 @@ class RealTerminal:
         else:
             self.folder = folder
             self.app.terminals.refresh()
+            if self.view is not None:
+                self.view.follow(folder)
 
     @property
     def cwd(self):
@@ -512,24 +521,19 @@ class RealTerminal:
 
     def go(self, folder):
         """Type a cd into the shell (the file list follows its next prompt)."""
-        if folder == self.app.current_path.parent:
+        if folder == self.cwd.parent:
             line = "cd .."
-        elif self.shell == "linux":
-            line = f"cd {shlex.quote(wsl_bridge.linux_path(str(folder)))}"
-        elif self.shell == "powershell":
-            line = "cd -LiteralPath '" + str(folder).replace("'", "''") + "'"
         else:
-            line = f'cd /d "{folder}"'
+            line = f"cd {shlex.quote(wsl_bridge.linux_path(str(folder)))}"
         self.run(line)
 
     def run(self, line):
-        # First remove what was typed: Ctrl+E Ctrl+U in bash, Escape in the others
-        self.type(("\x05\x15" if self.shell == "linux" else ESCAPE) + line + "\r")
+        self.type("\x05\x15" + line + "\r")     # first remove what was typed: Ctrl+E Ctrl+U
 
     def can_use(self, paths):
         """Can Delete and Details use this shell's own rm and stat? Only in Linux
         at its prompt, for files on Windows drives (rm uses the Recycle Bin there)."""
-        return (self.shell == "linux" and self.at_prompt and self.shell_folder == self.cwd
+        return (self.at_prompt and self.shell_folder == self.cwd
                 and all(re.match(r"[A-Za-z]:\\", str(path)) for path in paths))
 
     def fill_in(self, line):
@@ -548,14 +552,8 @@ class RealTerminal:
         names = []
         for path in paths:
             name = str(path.relative_to(self.cwd)) if path.is_relative_to(self.cwd) else str(path)
-            if self.shell == "linux":
-                name = wsl_bridge.linux_path(name)
-                names.append(shlex.quote(f"./{name}" if name.startswith("-") else name))
-            elif self.shell == "powershell":
-                safe = re.fullmatch(r"[\w.\\:-]+", name) and not name.startswith("-")
-                names.append(name if safe else "'" + name.replace("'", "''") + "'")
-            else:
-                names.append(name if re.fullmatch(r"[\w.\\:-]+", name) else f'"{name}"')
+            name = wsl_bridge.linux_path(name)
+            names.append(shlex.quote(f"./{name}" if name.startswith("-") else name))
         return " ".join(names)
 
     def on_path_change(self):

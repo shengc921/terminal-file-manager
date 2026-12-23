@@ -17,6 +17,8 @@ import shell_icons
 import theme
 from theme import px
 
+NOT_HERE = ("not in a snapshot's terminal. Type compare to see what you changed here,"
+            " or go to another terminal tab")
 WAITING = "Waiting: select files in the Revert tab. Ctrl+C cancels.\n"
 
 
@@ -110,13 +112,15 @@ class Revert:
 
 def start(app, terminal, words, folder):
     """Show the Revert tab. ValueError says why it can't. No words: every step."""
+    if terminal.view is not None:
+        raise ValueError(NOT_HERE)
     if app.reverting is not None:
         raise ValueError("another terminal is busy with a revert. Finish that one first")
     if len(words) > 1:
         raise ValueError("type only the step, like  revert 5  or  revert 5-10 ."
                          " You choose the files in the Revert tab")
     changes = app.changes
-    numbers = changes.numbers(words[0]) if words else range(1, len(changes.steps) + 1)
+    numbers = changes.numbers(words[0]) if words else range(changes.first, changes.first + len(changes.steps))
     job = Revert(app, terminal, " ".join(["revert", *words]), folder)
     job.offered = changes.can_revert(numbers)
     if not job.offered:

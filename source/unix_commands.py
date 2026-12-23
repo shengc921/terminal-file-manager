@@ -43,13 +43,14 @@ from datetime import datetime
 from pathlib import Path
 
 from changes import Change
+from snapshots import grab
 from running import Running
 
 UNIX_COMMANDS = {"mv", "cp", "mkdir", "rmdir", "touch", "head", "tail",
                  "grep", "wc", "which", "open", "history", "stat", "zip", "unzip"}
 CORE_COMMANDS = {"cd", "chdir", "web", "ls", "pwd", "cls", "clear", "rm", "cat", "vi",
                  "vim", "nano", "find", "close", "help", "exit", "trash", "restore",
-                 "changes", "revert", "app"}
+                 "changes", "snapshots", "compare", "revert", "app"}
 
 PYTHON = str(Path(sys.base_prefix, "python.exe"))    # sys.executable may be project8.exe
 MAX_TEXT_SIZE = 20 * 1024 * 1024       # head/tail/grep skip files bigger than this
@@ -366,6 +367,8 @@ class UnixCommands:
                     if src.is_dir() and target.is_dir() and cmd == "cp":
                         # cp -r merges into it: only what isn't there yet is new
                         new = [target / part.relative_to(src) for part in src.rglob("*")]
+                        self.notes += [Change("changed", part, old=grab(part))
+                                       for part in new if part.is_file()]
                         new = [part for part in new if not part.exists() and part.parent.exists()]
                     elif src.is_dir() or target.is_dir():
                         raise OSError(f"'{self.shown(target)}' already exists "

@@ -1,5 +1,5 @@
 """Drag a file or folder onto another folder inside project8: it is moved
-there, with mv in the terminal.
+there, with mv in the terminal. Out of a snapshot it is copied, with cp.
 
 A folder can be a row in a file list, a folder in the sidebar, or a part of the
 address bar (that is how something goes up: C: > Users > ...). While the mouse
@@ -30,12 +30,15 @@ user32.GetAncestor.restype = wintypes.HWND
 class MoveDrag:
     """One drag, from the first movement until drop() or cancel()."""
 
-    def __init__(self, app, path, on_leave):
-        """on_leave() is called when the mouse reaches another program."""
+    def __init__(self, app, path, on_leave, copy=False):
+        """on_leave() is called when the mouse reaches another program.
+        copy: it comes out of a snapshot, so it is copied, and can also go
+        into the folder of the file list itself."""
         self.app = app
         self.root = app.root
         self.path = path
         self.on_leave = on_leave
+        self.copy = copy
         self.spot = None              # (widget, row) under the mouse
         self.folder = None            # the folder there, if it can go in
         self.unmark = None            # puts the colour of the marked folder back
@@ -99,6 +102,8 @@ class MoveDrag:
     def folder_of(self, widget, row):
         if widget is self.app.side:
             return self.app.side_paths.get(row)
+        if self.copy and widget is self.app.tree and not (row and Path(row).is_dir()):
+            return self.app.current_path
         if row:
             return Path(row)
         return getattr(widget, "folder", None)       # a part of the address bar
@@ -108,6 +113,8 @@ class MoveDrag:
                 and not folder.is_relative_to(self.path) and folder.is_dir())
 
     def mark(self, widget, row):
+        if widget is self.app.tree and self.folder == self.app.current_path:
+            return                    # the whole list: the text at the mouse says it
         if row:
             tags = widget.item(row, "tags")
             widget.tag_configure("target", background=TARGET, foreground="#FFFFFF")
@@ -151,7 +158,7 @@ class MoveDrag:
     def show_tip(self, x, y):
         name = self.path.name
         if self.folder is not None:
-            name = f"Move {name} to {self.folder.name or self.folder}"
+            name = f"{'Copy' if self.copy else 'Move'} {name} to {self.folder.name or self.folder}"
         self.label.configure(text=name)
         # Beside the mouse, never under it
         width, height = self.label.winfo_reqwidth(), self.label.winfo_reqheight()

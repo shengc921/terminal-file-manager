@@ -119,6 +119,18 @@ def copy_licenses():
         shutil.copy2(path, target / "Tcl-Tk.txt")
 
 
+def make_zip():
+    """Without __pycache__: Python makes it when project8 runs, and it contains
+    the path of this computer, with your user name."""
+    PACK.parent.mkdir(exist_ok=True)
+    target = f"{PACK}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as pack:
+        for path in sorted(OUT.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                pack.write(path, path.relative_to(OUT.parent))
+    return target
+
+
 def main():
     try:
         (OUT / "project8.exe").unlink(missing_ok=True)       # not possible while it runs
@@ -131,7 +143,7 @@ def main():
     copy_python()
     copy_app()
     copy_licenses()
-    pack = shutil.make_archive(str(PACK), "zip", OUT.parent, OUT.name)
+    pack = make_zip()
     print(one_file.write())
     size = sum(path.stat().st_size for path in OUT.rglob("*") if path.is_file())
     print(f"{OUT / 'project8.exe'}\n{pack}\n"

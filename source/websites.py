@@ -39,6 +39,13 @@ def browser():
     return path.value
 
 
-def open_in_browser(url):
-    """In a window of its own. Chrome, Edge, Firefox and Brave all know this option."""
-    subprocess.Popen([browser(), "--new-window", url])     # pylint: disable=consider-using-with
+def open_in_browser(url=None):
+    """In a window of its own; without an address, the page it always starts with.
+    Chrome, Edge, Firefox and Brave all know --new-window, but Firefox only with
+    an address."""
+    program = browser()
+    if url is None and "firefox" in program.lower():
+        words = ["-browser"]
+    else:
+        words = ["--new-window", *([url] if url else [])]
+    subprocess.Popen([program, *words])     # pylint: disable=consider-using-with

@@ -21,6 +21,8 @@ from file_clipboard import FileClipboard
 from file_drag import DropTarget, drag_out
 from gui_chrome import ExplorerChrome, standard_folder
 from move_drag import MoveDrag
+from snapshot_folder import FolderView
+from snapshot_tab import SnapshotView
 from theme import px
 
 
@@ -34,7 +36,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         desktop = standard_folder("Desktop")
         self.current_path = desktop if desktop.is_dir() else Path.home()
 
-        self.terminal = None         # the TerminalPane being shown, once it is built
+        self.terminal = None         # the one the file list goes with, once it is built
         self.changes = Changes()     # what each command did, for revert
         self.reverting = None        # the Revert being chosen or answered (revert.py)
         self.terminals = None        # all of them (TerminalTabs)
@@ -298,17 +300,18 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         menu = tk.Menu(self.result_bar, tearoff=0)
         menu.configure(postcommand=lambda: self.app_menu(menu))
         plus = theme.IconButton(
-            self.result_bar, "new", "Put a program or a web page here",
-            lambda: menu.tk_popup(plus.winfo_rootx(), plus.winfo_rooty() + plus.winfo_height()),
-            look="List")
+            self.result_bar, "new", "Open your browser here (right-click: other programs)",
+            self.open_browser, look="List")
+        for part in (plus, plus.face):
+            part.bind("<Button-3>", lambda e: menu.tk_popup(e.x_root, e.y_root))
         plus.pack(side="left", padx=(0, px(4)))
 
         self.result_body = tk.Frame(frame, bg=theme.LIST)
         self.result_body.pack(fill="both", expand=True)
         self.result_placeholder = tk.Label(
             self.result_body,
-            text="Drag any window here by its title bar, or use the + button\n"
-                 "Files you open and websites (web cyberchef) come here too",
+            text="Drag any window here by its title bar, or click + for your browser\n"
+                 "Files you open come here too. Right-click + for other programs",
             bg=theme.LIST, fg=theme.FAINT, font=theme.UI,
         )
         self.result_placeholder.pack(expand=True)
@@ -368,6 +371,32 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         tab["frame"].show()
         self.select_result_tab(tab)
 
+    def open_snapshots(self):
+        """The Snapshots tab. It keeps itself up to date."""
+        tab = self.tab_of(SnapshotView)
+        if tab is None:
+            view = SnapshotView(self.result_body, self)
+            tab = self.add_result_tab("Snapshots", view, view.tree)
+        self.select_result_tab(tab)
+
+    def open_snapshot(self, step, entry=None):
+        """A tab with the folder of this step. entry: the file to show in it."""
+        tab = next((tab for tab in self.result_tabs if isinstance(tab["frame"], FolderView)
+                    and tab["frame"].step is step), None)
+        if tab is None:
+            view = FolderView(self.result_body, self, step)
+            tab = self.add_result_tab(view.title(), view, view.tree)
+        self.select_result_tab(tab)
+        place = entry and (entry.to if tab["frame"].old.after and entry.to else entry.path)
+        if place and place.is_relative_to(step.folder):
+            name = str(place.relative_to(step.folder))
+            tab["frame"].go_to(os.path.dirname(name), name)
+
+    def show_view(self, view):
+        tab = next((tab for tab in self.result_tabs if tab["frame"] is view), None)
+        if tab is not None:
+            self.select_result_tab(tab)
+
     def refresh_changes(self):
         """After a command that did something, if the tab is open."""
         tab = self.tab_of(revert.ChangesView)
@@ -399,7 +428,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         tab = {"title": title, "frame": frame, "tree": tree, "tall": False}
         tab["button"] = theme.TabButton(
             self.result_bar, title, on_click=lambda: self.select_result_tab(tab),
-            on_close=lambda: self.close_result_tab(tab))
+            on_close=lambda: self.ask_to_close(tab))
         tab["button"].pack(side="left", padx=(0, px(4)))
         self.result_tabs.append(tab)
         return tab
@@ -413,6 +442,11 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         for t in self.result_tabs:
             t["button"].set_active(t is tab)
         self.fit_results()
+
+    def ask_to_close(self, tab):
+        may_close = getattr(tab["frame"], "may_close", None)
+        if may_close is None or may_close():
+            self.close_result_tab(tab)
 
     def close_result_tab(self, tab):
         if self.sel_source is tab["tree"]:
@@ -582,7 +616,8 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
         """To another program. The file follows the mouse until the button is let go. The window
         waits meanwhile; programs in the terminals go on."""
         self.moving = None
-        self.set_sel_source(tree)     # Windows keeps the click, so do its work here
+        if not hasattr(tree, "dragged"):
+            self.set_sel_source(tree)     # Windows keeps the click, so do its work here
         self.drop_target.closed_for_now = True
         try:
             copied = drag_out(self.root.winfo_id(), path)
@@ -599,8 +634,12 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
             name, x, y = self.drag_name
             if max(abs(event.x - x), abs(event.y - y)) > px(5):      # not just a shaky click
                 self.drag_name = None
-                tree, path = event.widget, Path(name)
-                self.moving = MoveDrag(self, path, lambda: self.take_out(tree, path))
+                tree = event.widget
+                from_snapshot = getattr(tree, "dragged", None)
+                path = from_snapshot(name) if from_snapshot else Path(name)
+                if path is not None:
+                    self.moving = MoveDrag(self, path, lambda: self.take_out(tree, path),
+                                           copy=from_snapshot is not None)
             return "break"
         if self.moving is not None:
             return "break"
@@ -620,7 +659,7 @@ class FileExplorerApp(ExplorerChrome, AppTabs):
             moving, self.moving = self.moving, None
             folder = moving.drop(event.x_root, event.y_root)
             if folder is not None:
-                self.bring_here([moving.path], cut=True, folder=folder)
+                self.bring_here([moving.path], cut=not moving.copy, folder=folder)
         if self.autoscroll_job is not None:
             self.root.after_cancel(self.autoscroll_job)
             self.autoscroll_job = None
@@ -735,7 +774,7 @@ def main():
         app.load_directory(folder)   # where the old window was
     # The right half of the same window. It starts with a real Linux terminal,
     # or project8's own one if WSL isn't installed.
-    TerminalTabs(root, app, "linux" if wsl_bridge.wsl_available() else None)
+    TerminalTabs(root, app, wsl_bridge.wsl_available())
     root.mainloop()
 
 

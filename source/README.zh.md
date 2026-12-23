@@ -39,15 +39,15 @@
 
 `project8.exe` 自带 Python。只有想直接运行或修改源代码，才要自己装 Python，见[给开发者](#给开发者)。
 
-**安装 WSL**：用管理员身份打开 PowerShell，运行下面这行，再重启电脑。然后从开始菜单打开一次 Kali，设定用户名和密码。
+**安装 WSL**：用管理员身份打开 PowerShell，运行下面这行，再重启电脑。然后从开始菜单打开一次它，设定用户名和密码。
 
 ```powershell
-wsl --install -d kali-linux
+wsl --install
 ```
 
-project8 是用 Kali 开发的。只输入 `wsl --install` 会装 Ubuntu，应该也能用，但没有测试过。
+这会装 Ubuntu，应该能用，但没有测试过。project8 是用 Kali 开发的：`wsl --install -d kali-linux`。project8 会用你默认的 Linux。
 
-**Linux 里的工具。** 刚装好的 Kali 工具很少。打 CTF 可以先装这些，在 Linux 标签里输入；输入密码时屏幕不会显示。
+**Linux 里的工具。** 刚装好的 Linux 工具很少。查看文件可以先装这些，在 Linux 标签里输入；输入密码时屏幕不会显示。
 
 ```bash
 sudo apt update
@@ -80,27 +80,43 @@ powershell -ExecutionPolicy Bypass -File files\install.ps1
 
 ### 1. 我在哪种终端里？
 
-看标签上的名字。点标签旁边的 **+** 可以再开一个。
+看标签上的名字。点标签旁边的 **+** 可以再开一个：有 WSL 就开 Linux，没有就开 project8。右键点 **+** 可以自己选。
 
 | 标签 | 是什么 | 用来做什么 |
 |---|---|---|
 | **Linux** | WSL 里真正的 bash，project8 一打开就是它 | 几乎所有事 |
 | **project8** | project8 自己的终端，输入 `help` 看全部命令 | 结果开成可以点的标签、简单的 `vi` 和 `cat`、运行 Windows 命令 |
-| **PowerShell**、**Command Prompt** | Windows 真正的终端 | 已经会用它们的人 |
 
 每个标签有自己的文件夹，文件列表会跟着你正在用的那个。`exit` 或 x 关闭标签，关掉最后一个就退出 project8。
 
 **哪里能用什么：**
 
-| | Linux | project8 | PowerShell、Command Prompt |
-|---|---|---|---|
-| 文件列表跟着 `cd` | ✓ | ✓ | ✓ |
-| 用 `@` 代表选中的文件 | ✓ | ✓ | |
-| `changes`、`revert` | ✓ | ✓ | |
-| `trash`、`restore`、`web`、`app` | ✓ | ✓ | |
-| `rm` 放进回收站 | ✓ 在 Windows 的盘 | ✓ | |
-| `{1..5}`、`&&`、vim、gdb、nc、ssh | ✓ | | 一部分 |
-| `find`、`ls *.pdf` 开成标签 | | ✓ | |
+| | Linux | project8 |
+|---|---|---|
+| 文件列表跟着 `cd` | ✓ | ✓ |
+| 用 `@` 代表选中的文件 | ✓ | ✓ |
+| `changes`、`snapshots`、`revert` | ✓ | ✓ |
+| `trash`、`restore`、`web`、`app` | ✓ | ✓ |
+| `rm` 放进回收站 | ✓ 在 Windows 的盘 | ✓ |
+| `{1..5}`、`&&`、vim、gdb、nc、ssh | ✓ | |
+| `find`、`ls *.pdf` 开成标签 | | ✓ |
+
+**为什么有两个？** 平时只需要一个：有 WSL 就用 Linux，没有就用 project8。它们各有对方做不到的事：
+
+- **Linux** 是一个独立的系统。WSL 在 Windows 里的一个小虚拟机中运行真正的 Linux，有自己的内核、程序和文件。project8 只负责显示它的画面，把你按的键传给它。所以 Linux 能做的都能做，但 Linux 完全不知道 project8 这个窗口。
+- **project8** 不是系统，而是这个程序的一部分：它读你输入的字，然后自己动手。那里的 `cp`、`mv`、`find` 都是 project8 自己的代码。所以它能把结果开成标签，没有 WSL 的电脑也能用；但不能对正在运行的程序打字，所以用不了 vim、gdb、nc。
+
+**PowerShell 和 Command Prompt 呢？** 它们没有自己的标签，因为在那里 project8 没办法在每条命令之前先保存文件。Windows 命令（`dir`、`python x.py`、`.bat`）可以在 project8 标签里一条一条运行，而且有快照。想在里面打字互动，就在 Linux 标签里输入 `powershell.exe` 或 `cmd.exe`，用完输入 `exit`。你在里面做的所有事，在 `changes` 里算一步。
+
+**两个怎么配合：**
+
+- *在 Linux 标签里*，project8 会在 bash 启动时加几个命令：`changes`、`snapshots`、`revert`、`trash`、`restore`、`web`、`app`、`@`，还有会放进回收站的 `rm`。它们把消息传给 project8 的窗口，由窗口来做。你的 Linux 本身不会被改动。
+- *在 project8 标签里*，如果 project8 和 Windows 都不认识一个命令，例如 `file`、`strings`，就会交给 Linux 运行，再把结果显示回来。
+- *按钮*（New、Copy、Delete……）会把命令输入到 project8 标签，即使你正在看 Linux。因为 Linux 里可能正开着 vim 或 gdb，字会打进那里面。所以有时会自己多出一个 project8 标签。
+
+**为什么不合成一个？** 那样没装 WSL 的人就完全没有终端了，而且 Linux 里一有程序在运行，按钮就不能用了。
+
+**文件在哪里：** Linux 把 C 盘看成 `/mnt/c`，所以 `C:\Users\me\a.txt` 就是 `/mnt/c/Users/me/a.txt`。是同一个文件，不是复制。Linux 自己的文件，例如 `/home`，在侧栏的 **Linux** 下面。在那里 `rm` 会永久删除，`changes` 和 `snapshots` 也不会记录。
 
 ### 2. 找文件夹和文件
 
@@ -198,10 +214,45 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 
 要知道的：
 
-- **不保存文件内容。** *changed* 的文件会显示，但不能撤销。要恢复内容请用 Git。
+- **不会撤销文件里面的内容。** 要旧内容，请用下面的[快照](#文件的旧版本snapshots)。
 - 步骤可以互相依赖。例如新建 `a.txt`，改名成 `b.txt`，再删掉：撤销第一步时，会从最新的开始把这三步一起恢复。回答 y 之前就看得到会恢复哪些；和这个文件无关的步骤不受影响。
 - project8 会看你所在的文件夹和里面的子文件夹。超过 2000 个文件时只看第一层，所以请在项目文件夹里工作，不要在桌面。
-- 关掉 project8，步骤就清空了。
+- 只能撤销这次打开 project8 之后的步骤。快照会一直留着。
+
+### 文件的旧版本：`snapshots`
+
+`snapshots`（或 **...** → **Snapshots**）列出每条改过文件的命令，每一步都留着当时的文件夹。
+
+**走进旧文件夹：**
+
+1. **双击**一个步骤，会开一个标签，里面是当时的整个文件夹。双击文件夹进去，Backspace 往上。
+2. **Before** / **After** 切换命令之前和之后。绿色是新加的，黄色是改过或改了名的，红色是删掉的。
+3. 选一个文件，可以和现在对比：红色是后来没有了的行，绿色是新加的行。
+4. 把文件或文件夹**拖**到上面的文件列表，或用 **Ctrl+C**、**Ctrl+V**，就会放一份复制在那里。不会盖掉任何文件：名字有人用了，就放成 `a (before step 3).txt`。
+
+**在里面改东西：**
+
+1. 点 **Open terminal**。project8 会复制一份旧文件夹，并在里面开一个终端。这个终端跟着快照标签走：`cd` 是在快照里移动，上面的文件列表一直留在真正的文件夹。也可以 `cd` 或 `mv` 到外面，之后的命令改的就是真正的文件；只打 `cd` 就回到快照。如果把真正的文件 `mv` 进了复制里，关掉时它会回到你真正的文件夹。
+2. 随便改，真正的文件不受影响，除非你输入了它们的完整路径。
+3. `compare` 列出你在复制里改了什么，并用颜色标出来；`compare a.txt` 对比一个文件的之前和现在。`changes`、`snapshots`、`revert` 在这里不能用，它们是给真正的文件用的。
+4. 取个名字，点 **Save as new snapshot**。列表里会多一个带 ★ 的快照，原来那一步不变。没保存就关标签，会先问你。
+
+这只是一份复制，不是虚拟机：在里面运行的程序仍然碰得到电脑上的其他东西，不要用来跑不信任的程序。
+
+在列表里，点小箭头只看那条命令改过的文件。选中步骤按 Ctrl+C，会把这些文件按原来的结构复制成一个文件夹。
+
+那里的右边一栏写着文件后来怎样了：*Same as now*（没变）、*Different*（不同）、*Renamed to ...*（改了名）、*Gone*（没有了）。
+
+**Bookmark** 会永久保留一个步骤，还可以取名字。没有书签的，只保留最近 100 条改过文件的命令，关掉 project8 也还在。
+
+要知道的：
+
+- 每一步不会存整个文件夹：只存文件清单，和改动过的文件的旧内容。同样的内容不管有几步用到，都只存一份。以后如果在 project8 以外改了它，旧内容就没有了，在旧文件夹里会显示成灰色（*Not kept*）。你自己保存的快照会存下里面所有 5 MB 以下的文件。
+- 超过 2000 个文件的文件夹，只能打开第一层。
+- 只算 project8 终端里的命令。在 VS Code 里改文件，project8 只有你下一条命令之前的那个版本，没有中间的。
+- 超过 5 MB 的文件不保存，列表里会写明。全部快照最多占 500 MB，满了先删最旧的，书签不会删。
+- 文件夹里超过约 700 个文件时，头几条命令最多会晚 2.5 秒开始，因为要先读文件。没读完之前，有些文件可能没保存到（*not kept*）。
+- 旧版本放在 `%LOCALAPPDATA%\project8\snapshots`，你删掉的文件也在里面。想全部清掉，就关掉 project8，再删除那个文件夹。
 
 ### 8. 查看和编辑文件
 
@@ -226,13 +277,14 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 
 ### 10. 在窗口里放程序和网页
 
-文件列表下面的区域可以放其他程序的窗口：Chrome、VS Code、记事本、Claude……一个标签就是一个窗口。有四种方法放进去：
+文件列表下面的区域可以放其他程序的窗口：Chrome、VS Code、记事本、Claude……一个标签就是一个窗口。有五种方法放进去：
 
 | 操作 | 结果 |
 |---|---|
 | 双击文件，或点 **Open** | 用 Windows 的程序打开，窗口会进到标签里 |
 | 按住一个窗口的标题栏，拖到这个区域 | 松手后就有自己的标签 |
-| 左下角的 **+** | 选一个已经打开的窗口，或者启动一个程序 |
+| 左下角的 **+** | 打开你的默认浏览器，显示它自己的首页 |
+| 右键点 **+** | 选一个已经打开的窗口，或者启动别的程序 |
 | `app chrome`、`app vscode`、`app notepad` | 放入这个程序打开着的窗口，没有就启动。再输入一次是下一个窗口 |
 
 - 窗口会跟着标签移动、改变大小。
@@ -244,6 +296,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 
 | 输入 | 打开 |
 |---|---|
+| `web` | 浏览器的首页，和 **+** 一样 |
 | `web cyberchef` | CyberChef |
 | `web example.com` | 那个网址 |
 | `web what is rot13` | Google 搜索 |
@@ -284,6 +337,8 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | 命令 | 作用 |
 |---|---|
 | `changes` | 列出每条命令对文件做了什么 |
+| `snapshots` | 打开命令执行之前的文件夹 |
+| `compare [文件]` | 在快照终端里：列出你在那里改了什么 |
 | `revert 5`、`revert 5-10`、`revert` | 撤销一步、几步，或从全部步骤里选 |
 | `trash`、`trash 词` | 打开回收站，或只显示名字里有那个词的 |
 | `restore 名字`、`restore 2026-12-20` | 还原一个文件，或一整天 |
@@ -316,7 +371,7 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | F2、Delete | 改名、删除 |
 | Tab | 补全命令（`histo` → `history`）、文件名或文件夹名。有多个可能时会列出来：project8 标签里马上列，Linux 里按第二次才列。 |
 | ↑ ↓ | 找以前的命令 |
-| Shift+Page Up / Page Down | 在 Linux、PowerShell、Command Prompt 标签里滚动 |
+| Shift+Page Up / Page Down | 在 Linux 标签里滚动 |
 | Ctrl+S | 在 project8 的 `vi` 里保存并关闭 |
 | Esc | 从下面的标签回到 project8 终端 |
 
@@ -327,8 +382,8 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | Linux 里显示 `command not found` | 没有安装：`sudo apt install 名字`。如果 apt 找不到，先运行 `sudo apt update`。 |
 | 输入密码时没有显示 | Linux 里这是正常的，打完按回车。 |
 | 打开后是 `project8` 标签，不是 Linux | 没有装 WSL，见[需要准备什么](#需要准备什么)。 |
-| `nothing to take back there` | 那一步已经撤销过，或只改了文件内容。 |
-| `changes` 里少了某个改动 | 它是在 PowerShell、Command Prompt 或 Linux 内部（`/mnt` 以外）做的，或在超过 2000 个文件的文件夹深处。 |
+| `nothing to take back there` | 那一步已经撤销过，或只改了文件内容，请用 `snapshots`。 |
+| `changes` 里少了某个改动 | 它是在 Linux 内部（`/mnt` 以外）做的，或在超过 2000 个文件的文件夹深处。 |
 | `needs administrator rights` | 见第 13 节。 |
 | 打字没有反应 | 有程序或 `revert` 还在等，按 Ctrl+C。 |
 | 快捷方式打不开 | 再运行一次 `files\install.ps1`，见[安装和打开](#安装和打开)。 |
@@ -361,6 +416,8 @@ Windows 自己的回收站里看得到日期文件夹，但不能点进去。在
 | `shell_icons.py` | 向 Windows 要文件图标和类型名称 |
 | `changes.py` | 记录每条命令对文件做了什么，并负责撤销 |
 | `revert.py` | `changes`、`revert` 命令和它们的标签 |
+| `snapshots.py` `snapshot_tab.py` | 保存文件的旧版本 / Snapshots 标签 |
+| `old_folder.py` `snapshot_folder.py` | 拼出旧文件夹、复制出来修改 / 它的标签 |
 | `recycle_bin.py` | 回收站：日期文件夹、标签页、还原 |
 | `admin.py` | 以管理员身份重新打开 |
 | `one_window.py` | 已经开着时跳到那个窗口，不再开第二个 |
@@ -407,15 +464,15 @@ python build/build.py
 
 ### 测试
 
-改了代码之后，在项目文件夹里运行，大约两分钟：
+改了代码之后，在 `source` 文件夹里运行，大约一分钟：
 
 ```powershell
-python -m unittest discover tests
+python tests/run.py
 ```
 
-最后显示 `OK` 就是全部正常。它会打开一个 project8 窗口自己操作，它也会移动鼠标，这时不要用鼠标、键盘和剪贴板。只跑一部分可以加 `-p`，例如 `python -m unittest discover tests -p test_linux.py`。
+最后显示 `OK` 就是全部正常。窗口开在一个看不见的桌面上，你可以继续用电脑。需要真正的鼠标或剪贴板的测试不会跑；`python tests/run.py --all` 会在你的屏幕上连它们一起跑，那时不要碰电脑。只在屏幕上跑一部分：`python -m unittest discover tests -p test_linux.py`。
 
-测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes` 和 `revert`、剪贴板、拖放、标签里的程序。
+测试只用自己的临时文件夹，不会碰你的文件。内容包括终端、回收站、`changes`、`revert` 和 `snapshots`、剪贴板、拖放、标签里的程序。
 
 ### 想调整的话
 

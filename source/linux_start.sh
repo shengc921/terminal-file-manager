@@ -3,7 +3,7 @@
 #   - a word to project8 before each command, so  revert  can take it back
 #   - rm for files on Windows drives goes to the Recycle Bin
 #   - @ stands for the files selected in the file list
-#   - changes, revert, trash, restore, web and app, which project8 itself runs
+#   - changes, snapshots, compare, revert, trash, restore, web and app, which project8 itself runs
 #   - a quick Tab for commands
 . /etc/profile
 for file in ~/.bash_profile ~/.bash_login ~/.profile; do
@@ -45,7 +45,7 @@ _p8_before() {
     case $line in
         *[\>\|\&\;\`\$]*) ;;
         ls|ls\ *|ll|cd|cd\ *|pwd|clear|history|exit|cat\ *|less\ *|head\ *|tail\ *|grep\ *|\
-        changes|revert*|trash*|restore*|web\ *|app\ *) return ;;
+        changes|snapshots|compare*|revert*|trash*|restore*|web\ *|app\ *) return ;;
     esac
     _p8_ask 5 before "$PWD" "$line"
 }
@@ -101,7 +101,12 @@ _p8_at() {
     fi
 }
 
-changes() { _p8_ask 5 run changes; }
+_p8_run() {
+    _p8_ask 5 run "$@" || return
+    if [ -n "$P8_ANSWER" ]; then printf '%s\n' "$P8_ANSWER"; fi
+}
+changes() { _p8_run changes; }
+snapshots() { _p8_run snapshots; }
 
 # Waits until files are chosen in the Revert tab, then asks. Ctrl+C ends it at
 # any point: project8 notices that the prompt is back.
@@ -117,11 +122,12 @@ revert() {
     read -r -p "$P8_ANSWER " answer
     _p8_ask 600 answer "$answer" && printf '%s\n' "$P8_ANSWER"
 }
-for name in trash restore web app; do
+[ -n "$P8_SNAPSHOT" ] && compare() { _p8_run compare "$@"; }
+for name in trash restore web app compare; do
     # Unless Linux has one by that name. Programs of Windows (/mnt/...) don't
     # count: Git brings a restore of its own.
     case $(type -t "$name"):$(type -P "$name") in
-        :|file:/mnt/*) eval "$name() { _p8_ask 5 run $name \"\$@\"; }" ;;
+        :|file:/mnt/*) eval "$name() { _p8_run $name \"\$@\"; }" ;;
     esac
 done
 unset name
@@ -131,7 +137,7 @@ if [ -n "$P8_DIR" ]; then
     PS0='$(_p8_before)'"$PS0"
     bind -x '"\C-x@": _p8_at'
 else
-    unset -f rm changes revert trash restore web app
+    unset -f rm changes snapshots compare revert trash restore web app
 fi
 
 # Tab on a command. bash would look through all Windows folders each time, which

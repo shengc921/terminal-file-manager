@@ -7,7 +7,7 @@ Built-in commands (handled here, so they can talk to the GUI):
                  in a tab in the file list and turn yellow in its list
     find <name>  search this folder and the ones inside it, e.g.  find *.pdf
                  (results open in a tab in the file list)
-    web <site>   open a website in your browser, in a tab under the file list, e.g.
+    web [site]   open your browser, or a website in it, in a tab under the file list:
                  web cyberchef   web example.com   web what is rot13
     app <name>   put the window of a program in a tab under the file list, e.g.
                  app chrome   app vscode   app notepad   (again: another window)
@@ -21,6 +21,9 @@ Built-in commands (handled here, so they can talk to the GUI):
     restore <name>       put a deleted file back where it was (the newest one)
     restore 2026-12-19   ... or everything deleted that day
     changes      what each command added, removed or moved, in numbered steps
+    snapshots    folders as they were before the last 100 commands that changed
+                 files. Double-click one to walk through it and copy files out
+    compare [file]       in the terminal of a snapshot: what you changed there
     revert 5             take back step 5     (revert 5-10: steps 5 to 10)
                  then select the files in the Revert tab and answer y
     cat <file>   show a file in its own tab below (read-only)
@@ -48,15 +51,15 @@ Linux-style, like WSL (see unix_commands.py):
 Anything else is run by cmd.exe in the current folder (dir, echo,
 python script.py ...), and its output is printed here. Commands Windows
 doesn't have (file, strings, exiftool ...) run in Linux via WSL instead,
-and apt / sudo open their own Kali window, since they ask for a password.
+and apt / sudo open their own Linux window, since they ask for a password.
     linux <command>   always run in Linux, e.g.  linux echo hi | tr a-z A-Z
 
 Whatever a command prints shows in the Output tab below. Older output stays
 above it: scroll up, or use Past commands.
 
 + next to the terminal's tab opens another terminal. Each has its own folder,
-output and history. Linux, PowerShell and Command Prompt there are real
-terminals, for programs you type into: nc, gdb, ssh, vim, python ...
+output and history. A Linux tab (it needs WSL) is a real terminal, for programs
+you type into: nc, gdb, ssh, vim, python ...
 
 A command that runs longer than a second (a server, a long script, zip ...)
 moves to its own tab, so you can keep typing here. To stop it, click in its
@@ -74,6 +77,7 @@ import fnmatch
 import glob
 import os
 import shlex
+import shutil
 import re
 import time
 import tkinter as tk
@@ -88,11 +92,12 @@ import wsl_bridge
 from changes import Change
 from completion import ONLY_FOLDERS, PROGRAMS, words_for
 from recycle_bin import recycle
-from revert import RevertCommands
+from revert import NOT_HERE, RevertCommands
 from running import Running
+from snapshots import grab, same
 from theme import px
 from unix_commands import UNIX_COMMANDS, UnixCommands
-from websites import SITES, to_url
+from websites import to_url
 
 MAX_PROMPT = 40                   # longer folder paths are shortened in the prompt
 MAX_WRAP = 20_000                 # files with a longer line than this don't wrap
@@ -260,9 +265,11 @@ class TerminalPane(UnixCommands, RevertCommands):
         self.write("project8 terminal - type 'help' for built-in commands\n\n")
         self.show_prompt()
 
+    view = None                       # the tab of a snapshot, if this terminal works in its copy
+
     @property
     def cwd(self):
-        """This terminal's folder: the file list's, while it is shown."""
+        """This terminal's folder: the file list's, while they go together."""
         return self.app.current_path if self.app.terminal is self else self.folder
 
     def go_to(self, folder):
@@ -774,15 +781,16 @@ class TerminalPane(UnixCommands, RevertCommands):
             tab.encoding = "utf-8"
             data = content.encode("utf-8")
         is_new = not tab.path.exists()
+        old = None if is_new else grab(tab.path)
         try:
             tab.path.write_bytes(data)
         except OSError as err:
             messagebox.showerror("Save failed", str(err), parent=self.root)
             return False
 
-        if is_new:
+        if is_new or old is None or not same(old.name, data):
             self.app.changes.add(f"vi {quote_if_needed(tab.path.name)}", tab.path.parent,
-                                 [Change("added", tab.path)])
+                                 [Change("added" if is_new else "changed", tab.path, old=old)])
             self.app.refresh_changes()
         tab.text.edit_modified(False)
         self.update_tab_title(tab)
@@ -846,7 +854,7 @@ class TerminalPane(UnixCommands, RevertCommands):
         it isn't shown twice. both=True puts it in both places (used for
         rm's y/N question, which is answered up here).
         """
-        if tag == "error" and self.app.terminal not in (self, None):
+        if tag == "error" and self.app.terminals.active not in (self, None):
             self.unseen_error = s.strip()    # shown by finish_command instead
         self.last_line = s.strip() or self.last_line
         if self.capture_header is not None:
@@ -1076,9 +1084,11 @@ class TerminalPane(UnixCommands, RevertCommands):
             # deleted files). Done while still busy, so on_path_change
             # doesn't redraw the prompt in the middle of the output.
             self.app.load_directory(self.app.current_path)
+            if self.view is not None:
+                self.view.follow(self.cwd)
             # ls <pattern> / find: paint the matches yellow in the GUI
             if self.pending_highlight is not None:
-                count = self.app.highlight(self.pending_highlight)
+                count = (self.view or self.app).highlight(self.pending_highlight)
                 self.app.status_var.set(f"{self.app.count_text(count)} highlighted")
                 self.pending_highlight = None
         if self.unseen_error is not None:
@@ -1091,8 +1101,8 @@ class TerminalPane(UnixCommands, RevertCommands):
         if self.pending_answer is not None:
             self.text.mark_set("input_start", "end-1c")
             self.text.mark_set("insert", "end")
-            if self.app.terminal is not self:
-                self.came_from = self.app.terminal
+            if self.app.terminals.active is not self:
+                self.came_from = self.app.terminals.active
                 self.app.terminals.select(self)
             self.back_to_console()           # e.g. Delete in the GUI: answer here
             self.text.focus_force()
@@ -1114,7 +1124,7 @@ class TerminalPane(UnixCommands, RevertCommands):
             self.saved_input = None
         if self.came_from is not None and not self.command_queue:
             back, self.came_from = self.came_from, None      # answered: go back there
-            if back in self.app.terminals.items and self.app.terminal is self:
+            if back in self.app.terminals.items and self.app.terminals.active is self:
                 self.app.terminals.select(back)
                 self.app.status_var.set(said)
 
@@ -1154,6 +1164,20 @@ class TerminalPane(UnixCommands, RevertCommands):
             names.append(quote_if_needed(name))
         return " ".join(names)
 
+    def cmd_compare(self, rest):
+        """In a snapshot's terminal: what you changed in the copy."""
+        if self.view is None:
+            self.write("compare: this works in the terminal of a snapshot. Type snapshots,"
+                       " double-click a step and click Open terminal\n", "error")
+            return
+        names = self.split_names(rest)
+        try:
+            lines = self.view.show_changes(self.to_path(names[0]) if names else None)
+        except ValueError as err:
+            self.write(f"compare: {err}\n", "error")
+            return
+        self.write("".join(f"{line}\n" for line in lines))
+
     def run_builtin(self, line):
         """Handle our own commands. Returns False if it isn't one of them."""
         if not line:
@@ -1186,8 +1210,14 @@ class TerminalPane(UnixCommands, RevertCommands):
             self.app.open_bin(rest.strip('"'))
         elif word == "restore":
             self.cmd_restore(rest)
+        elif word in ("changes", "snapshots") and self.view is not None:
+            self.write(f"{word}: {NOT_HERE}\n", "error")
+        elif word == "compare" and (self.view is not None or not shutil.which("compare")):
+            self.cmd_compare(rest)
         elif word == "changes":
             self.cmd_changes()
+        elif word == "snapshots":
+            self.app.open_snapshots()
         elif word == "revert":
             self.cmd_revert(rest)
         elif word == "web":
@@ -1251,13 +1281,17 @@ class TerminalPane(UnixCommands, RevertCommands):
             quoted = " ".join(quote_if_needed(n) for n in names)
         return SEL_PATTERN.sub(lambda m: quoted, line)
 
+    def selected_paths(self):
+        """In the file list, or in the tab of this terminal's snapshot."""
+        return (self.view or self.app).selected_paths()
+
     def selected_names(self):
         """Names of the files selected in the GUI (the list clicked last:
         the top file list or a result tab). sub\\notes.pdf for things under
         this folder, the full path otherwise."""
         cwd = self.cwd
         return [str(p.relative_to(cwd)) if p.is_relative_to(cwd) else str(p)
-                for p in self.app.selected_paths()]
+                for p in self.selected_paths()]
 
     def split_names(self, rest):
         """Split 'a.txt "my notes.txt"' into names, quotes removed.
@@ -1398,13 +1432,17 @@ class TerminalPane(UnixCommands, RevertCommands):
         if not arg:
             # Plain cd: go to the top of the drive (C:\). pwd still prints
             # the folder, and cd ~ goes to your user folder.
-            arg = self.cwd.anchor
+            arg = self.cwd.anchor if self.view is None else self.view.work.folder
         elif re.fullmatch(r"[A-Za-z]:", arg):
             arg += "\\"                            # cd d:  ->  D:\
 
         target = Path.home() if arg == "~" else self.cwd / arg
         if target.is_dir():
+            was_in = self.view is not None and self.cwd.is_relative_to(self.view.work.folder)
             self.go_to(target)                    # the GUI follows from here
+            if was_in and not self.cwd.is_relative_to(self.view.work.folder):
+                self.write("You left the snapshot: commands here now change your real files."
+                           " Type  cd  to go back.\n", "dim")
         else:
             self.write("The system cannot find the path specified.\n", "error")
 
@@ -1430,9 +1468,10 @@ class TerminalPane(UnixCommands, RevertCommands):
         if sort_key is not None or "r" in letters:
             if sort_key not in ("name", "time", "size", "extension"):
                 sort_key = "name"
-            self.app.set_sort(sort_key, "r" in letters)
+            if self.view is None:            # a snapshot's tab keeps its own order
+                self.app.set_sort(sort_key, "r" in letters)
         view = options.get("format")
-        if view is not None:
+        if view is not None and self.view is None:
             self.app.set_view("long" if view in ("long", "verbose") else "list")
 
         folder = self.cwd
@@ -1440,7 +1479,8 @@ class TerminalPane(UnixCommands, RevertCommands):
             folder = (folder / pattern).resolve()      # ls sub  lists sub's contents
             pattern = ""
         try:
-            items = self.app.sort_items(list(folder.iterdir()))   # same order as the GUI
+            order = () if self.view is None else (sort_key or "name", "r" in letters)
+            items = self.app.sort_items(list(folder.iterdir()), *order)   # same as the GUI
         except PermissionError:
             self.write("Access is denied.\n", "error")
             return
@@ -1453,6 +1493,9 @@ class TerminalPane(UnixCommands, RevertCommands):
             # A pattern: list the matches in a tab in the file list
             # (bottom left) and light them up in its file list
             self.pending_highlight = items
+            if self.view is not None:        # its tab is there already
+                self.write("".join(f"{p.name}\n" for p in items))
+                return
             self.app.show_results(f"ls {pattern}", items, self.cwd)
             self.write(f"{self.app.count_text(len(items))} matched: "
                        "see the tab in the file list (bottom left)\n", "dim")
@@ -1488,7 +1531,7 @@ class TerminalPane(UnixCommands, RevertCommands):
         if not names:
             # A bare rm deletes what is selected in the file list
             # (top list or a result tab), e.g. after  ls *.txt
-            selected = self.app.selected_paths()
+            selected = self.selected_paths()
             if not selected:
                 self.write("usage: rm [-r] [-f] <files>   "
                            "(or select files in the file list, then just rm)\n", "error")
@@ -1548,17 +1591,16 @@ class TerminalPane(UnixCommands, RevertCommands):
         self.pending_answer = on_answer
 
     def cmd_web(self, rest):
-        if not rest:
-            self.write(f"usage: web <address, words to search, or {' / '.join(SITES)}>\n", "error")
-            return
         try:
-            self.app.open_web(to_url(rest))
+            self.app.open_web(to_url(rest) if rest else None)
         except OSError as err:
             self.write(f"web: {err.strerror or err}\n", "error")
 
     def mark_doomed(self, paths):
         """Paint the rows about to be deleted red in the GUI: in the top
         list and in every result tab."""
+        if self.view is not None:
+            self.view.highlight(paths, "doomed")
         trees = [self.app.tree] + [t["tree"] for t in self.app.result_tabs if t["tree"]]
         for tree in trees:
             first = None
@@ -1660,13 +1702,13 @@ class TerminalPane(UnixCommands, RevertCommands):
                 self.capture_header = f"{self.prompt_text()}{line}\n"   # show what runs
 
         if where == "linux-window":
-            # apt / sudo want a password: they get their own Kali window
+            # apt / sudo want a password: they get their own Linux window
             try:
                 shown = wsl_bridge.open_window(line, cwd)
             except OSError as err:
                 self.write(f"{err}\n", "error")
             else:
-                self.write(f"Opened a Kali window running:  {shown}\n"
+                self.write(f"Opened a Linux window running:  {shown}\n"
                            "Type your password there (it won't show as you type).\n", "dim")
             self.finish_command()
             return
