@@ -19,6 +19,10 @@
 
 界面像 Windows 文件管理器的深色模式，分隔线都可以拖动。
 
+> **使用风险自负。** project8 会删除、移动和修改真实的文件。它不提供任何保证，数据丢失或其他损失，作者概不负责，见 [LICENSE](../LICENSE)。快照和回收站不是备份，重要的文件请另外存一份。
+>
+> **代码由 AI 编写。** 作者决定 project8 要做什么并亲自试用，代码由 AI（Claude）写成。这是一个学习项目。
+
 **目录：**
 [需要准备什么](#需要准备什么) ·
 [安装和打开](#安装和打开) ·
@@ -488,3 +492,7 @@ python tests/run.py
 这四个现在都有了。
 
 类似的工具：KDE Dolphin（F4 开终端）、Total Commander、yazi、ranger、Midnight Commander。
+
+## 许可
+
+[MIT](../LICENSE)：可以自由使用、修改和分享，但要保留许可文字。没有保证，作者不承担责任。下载包里还有 Python、Tcl/Tk 和 Pillow，它们有各自的许可，在 `files\licenses`。

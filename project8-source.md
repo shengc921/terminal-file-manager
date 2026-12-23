@@ -1,6 +1,6 @@
 # project8: all source code
 
-A file manager and terminal for Windows that share one folder. 49 files, 13,917 lines.
+A file manager and terminal for Windows that share one folder. 49 files, 13,919 lines.
 
 This file is for reading. The separate files are in the folder `source`.
 
@@ -63,7 +63,7 @@ This file is for reading. The separate files are in the folder `source`.
 **Making project8.exe**
 
 - `build/launcher.c` (53 lines): The program project8.exe: loads Python and starts project8
-- `build/build.py` (154 lines): Makes project8.exe
+- `build/build.py` (156 lines): Makes project8.exe
 - `build/one_file.py` (81 lines): Puts all source code into one file to read or share
 - `build/project8.rc` (25 lines): Icon and version of project8.exe
 - `build/project8.manifest` (18 lines): Windows settings of project8.exe
@@ -11716,6 +11716,7 @@ the same inside, to give to others:
 
     project8.exe    the launcher (launcher.c)
     README.md       the guide
+    LICENSE
     files           what the exe needs: the project8 code, and the parts of this
                     computer's Python that it uses, with Tk and Pillow, so
                     nobody has to install them
@@ -11814,6 +11815,7 @@ def copy_app():
     guide = (PROJECT.parent / "README.md").read_text(encoding="utf-8")
     guide = guide.replace("[中文](source/README.zh.md)\n\n", "")      # not in this folder
     (OUT / "README.md").write_text(guide, encoding="utf-8")
+    shutil.copy2(PROJECT.parent / "LICENSE", OUT)
 
 
 def copy_licenses():

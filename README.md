@@ -19,6 +19,10 @@ Files on the left, a terminal on the right, and both are always in the same fold
 
 It looks like Windows File Explorer in dark mode, and every divider can be dragged.
 
+> **Use it at your own risk.** project8 deletes, moves and changes real files. It comes with no warranty, and the author is not liable for lost data or any other damage; see the [license](LICENSE). Snapshots and the Recycle Bin are not a backup: keep a copy of important files somewhere else.
+>
+> **Written with AI.** The author decided what project8 should do and tried it out; the code was written by an AI (Claude). It is a learning project.
+
 **Contents:**
 [What you need](#what-you-need) ·
 [Install and open](#install-and-open) ·
@@ -488,3 +492,7 @@ the files you select become `$sel` (or `@`) in the terminal, `rm` marks files re
 `find` / `grep -r` results become a list you can click. All four work now.
 
 Similar tools: KDE Dolphin (F4 opens a terminal), Total Commander, yazi, ranger, Midnight Commander.
+
+## License
+
+[MIT](LICENSE): you may use, change and share project8, as long as the license stays with it. There is no warranty and no liability. The download also contains Python, Tcl/Tk and Pillow, which have their own licenses, in `files\licenses`.

@@ -7,6 +7,7 @@ the same inside, to give to others:
 
     project8.exe    the launcher (launcher.c)
     README.md       the guide
+    LICENSE
     files           what the exe needs: the project8 code, and the parts of this
                     computer's Python that it uses, with Tk and Pillow, so
                     nobody has to install them
@@ -105,6 +106,7 @@ def copy_app():
     guide = (PROJECT.parent / "README.md").read_text(encoding="utf-8")
     guide = guide.replace("[中文](source/README.zh.md)\n\n", "")      # not in this folder
     (OUT / "README.md").write_text(guide, encoding="utf-8")
+    shutil.copy2(PROJECT.parent / "LICENSE", OUT)
 
 
 def copy_licenses():
