@@ -22,6 +22,8 @@ It looks like Windows File Explorer in dark mode, and every divider can be dragg
 > **Use it at your own risk.** project8 deletes, moves and changes real files. It comes with no warranty, and the author is not liable for lost data or any other damage; see the [license](LICENSE). Snapshots and the Recycle Bin are not a backup: keep a copy of important files somewhere else.
 >
 > **Written with AI.** The author decided what project8 should do and tried it out; the code was written by an AI (Claude). It is a learning project.
+>
+> **Finished.** There will be no new releases. [Why I stopped](#why-i-stopped)
 
 **Contents:**
 [What you need](#what-you-need) ·
@@ -492,6 +494,14 @@ the files you select become `$sel` (or `@`) in the terminal, `rm` marks files re
 `find` / `grep -r` results become a list you can click. All four work now.
 
 Similar tools: KDE Dolphin (F4 opens a terminal), Total Commander, yazi, ranger, Midnight Commander.
+
+## Why I stopped
+
+I thought undo for every command was an original idea. Then I looked around: this year several people made tools for the same problem, such as [undo](https://github.com/edaywalid/undo), [Undo for AI agents](https://github.com/treadiehq/undo) and [doover](https://docs.rs/crate/doover/0.1.0). AI agents can already work with tools like these.
+
+I also asked myself whether I need it. I rarely change files in a way that I have to take back, and for documents the history in Google Docs is enough. People who write code have Git. So I think few people need project8, and I will not release new versions.
+
+The code stays here for anyone who wants to read it, use it or build on it.
 
 ## License
 

@@ -22,6 +22,8 @@
 > **使用风险自负。** project8 会删除、移动和修改真实的文件。它不提供任何保证，数据丢失或其他损失，作者概不负责，见 [LICENSE](../LICENSE)。快照和回收站不是备份，重要的文件请另外存一份。
 >
 > **代码由 AI 编写。** 作者决定 project8 要做什么并亲自试用，代码由 AI（Claude）写成。这是一个学习项目。
+>
+> **已经完成。** 不会再发布新版本。[我为什么停下来](#我为什么停下来)
 
 **目录：**
 [需要准备什么](#需要准备什么) ·
@@ -492,6 +494,14 @@ python tests/run.py
 这四个现在都有了。
 
 类似的工具：KDE Dolphin（F4 开终端）、Total Commander、yazi、ranger、Midnight Commander。
+
+## 我为什么停下来
+
+我原本以为"每条命令都能撤回"是很有创意的想法。后来一查，今年已经有好几个人做了解决同一个问题的工具，例如 [undo](https://github.com/edaywalid/undo)、[给 AI 用的 Undo](https://github.com/treadiehq/undo) 和 [doover](https://docs.rs/crate/doover/0.1.0)。AI 现在就可以配合这类工具工作。
+
+我也问了自己需不需要它。我很少把文件改到需要撤回，写文档的话，Google Docs 的历史记录就够了；写代码的人有 Git。所以我觉得需要 project8 的人很少，不会再发布新版本。
+
+代码会留在这里，想看、想用或想接着做都可以。
 
 ## 许可
 
